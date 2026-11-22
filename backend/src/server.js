@@ -15,7 +15,7 @@ const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(express.json({ limit: '100kb' }));
-app.use('/api/auth/login', rateLimit({
+app.use('/api/auth', rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: 'draft-7',
@@ -24,7 +24,7 @@ app.use('/api/auth/login', rateLimit({
 }));
 app.get('/api/health', async (req, res, next) => {
   try {
-    await db.execute(db.client.from('category').select('id').limit(1));
+    await db.execute(db.client.from('category').select('category_id').limit(1));
     res.json({ status: 'ok' });
   } catch (error) {
     next(error);

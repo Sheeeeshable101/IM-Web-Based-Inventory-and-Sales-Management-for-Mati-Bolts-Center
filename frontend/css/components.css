@@ -10,6 +10,7 @@
 .sidebar .icon-button { color: #a6b5c3; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -10px 0 16px; }
 .toolbar input, .toolbar select { min-height: 38px; }
+.product-picker select { flex: 1; min-width: 220px; }
 
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-bottom: 22px; }
 .metric-card, .panel, .table-panel { border: 1px solid #edf0f3; border-radius: 12px; background: var(--white); box-shadow: 0 2px 8px rgba(28, 48, 65, .025); }
@@ -37,6 +38,10 @@ td { padding: 13px 15px; border-top: 1px solid #f0f2f4; color: #465563; font-siz
 td strong { color: #1d3042; font-weight: 700; }
 .table-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .table-actions .button { min-height: 29px; padding: 0 9px; font-size: 10px; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 11px; }
+.pagination > div { display: flex; align-items: center; gap: 10px; }
+.pagination .button { min-height: 32px; }
+.pagination .button:disabled { cursor: not-allowed; opacity: .5; }
 .badge { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 20px; color: #526371; background: #f0f3f5; font-size: 9px; font-weight: 700; }
 .badge.completed, .badge.active { color: #14754f; background: #e6f5ee; }
 .badge.pending { color: #9b6811; background: #fff4d8; }
@@ -71,3 +76,15 @@ input:focus, select:focus, textarea:focus { border-color: #8398aa; box-shadow: 0
 .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .detail-list { display: grid; gap: 10px; color: #4b5c6a; font-size: 12px; }
 .detail-list strong { color: #203447; }
+.customer-intro { margin: 0 0 16px; }
+.customer-cart { margin-top: 22px; }
+.profile-form { display: grid; max-width: 650px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
+.profile-form label { display: grid; gap: 6px; color: #4a5b6b; font-size: 11px; font-weight: 600; }
+.profile-form .full { grid-column: 1 / -1; }
+.profile-form .button { justify-self: start; }
+.attendance-clock-form { margin: 0; }
+.attendance-clock-form label { display: grid; min-width: 180px; gap: 6px; color: #4a5b6b; font-size: 11px; font-weight: 600; }
+.password-field { position: relative; display: block; }
+.password-field input { padding-right: 58px; }
+.password-toggle { position: absolute; top: 50%; right: 7px; padding: 5px 7px; transform: translateY(-50%); border: 0; border-radius: 5px; color: #315b77; background: transparent; font-size: 10px; font-weight: 700; }
+.password-toggle:hover { background: #edf1f4; }

@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../db');
+const { requireAdmin, requireStaff, requireCustomer, requireRoles } = require('./roles');
 
 function requireAuth(req, res, next) {
   const header = req.get('authorization') || '';
@@ -11,12 +12,18 @@ function requireAuth(req, res, next) {
   try {
     const claims = jwt.verify(token, process.env.JWT_SECRET);
     db.execute(
-      db.client.from('user').select('id, name, username, role, active').eq('id', claims.id).maybeSingle()
+      db.client.from('user').select('id:user_id, name:full_name, username, role, active, customer_id').eq('user_id', claims.id).maybeSingle()
     ).then((user) => {
       if (!user || !user.active) {
         return res.status(401).json({ error: 'Your account is inactive or no longer exists.' });
       }
-      req.user = { id: user.id, name: user.name, username: user.username, role: user.role };
+      req.user = {
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        role: user.role,
+        customer_id: user.customer_id
+      };
       return next();
     }).catch(next);
     return undefined;
@@ -28,11 +35,4 @@ function requireAuth(req, res, next) {
   }
 }
 
-function requireAdmin(req, res, next) {
-  if (req.user.role !== 'Admin') {
-    return res.status(403).json({ error: 'Administrator access is required.' });
-  }
-  return next();
-}
-
-module.exports = { requireAuth, requireAdmin };
+module.exports = { requireAuth, requireAdmin, requireStaff, requireCustomer, requireRoles };

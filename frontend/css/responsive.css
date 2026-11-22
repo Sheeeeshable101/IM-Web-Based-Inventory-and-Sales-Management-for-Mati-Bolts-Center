@@ -19,4 +19,5 @@
   .metric-value { font-size: 22px; }
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .full { grid-column: auto; }
+  .profile-form { grid-template-columns: 1fr; }
 }

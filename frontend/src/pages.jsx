@@ -1,4 +1,32 @@
 import { useEffect, useState } from 'react';
+import {
+  customerRegistrationInputSchema,
+  loginInputSchema,
+  orderInputSchema,
+  productInputSchema,
+  stockInInputSchema
+} from '../../shared/schemas.js';
+
+const pageSize = 25;
+
+function parseForm(schema, values) {
+  const result = schema.safeParse(values);
+  if (!result.success) {
+    throw new Error(result.error.issues.map((issue) => issue.message).join(' '));
+  }
+  return result.data;
+}
+
+function useDebouncedValue(value, delay = 300) {
+  const [debounced, setDebounced] = useState(value);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timeout);
+  }, [value, delay]);
+
+  return debounced;
+}
 
 function useResource(loader, dependencies, notify) {
   const [result, setResult] = useState({ data: null, loading: true });
@@ -44,6 +72,80 @@ function Table({ headers, rows, empty = 'No records found.' }) {
         </table>
       </div>
     </div>
+  );
+}
+
+function Pagination({ page, total, onPageChange }) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, total);
+
+  return (
+    <div className="pagination" aria-label="Product pages">
+      <span>Showing {start}–{end} of {total}</span>
+      <div>
+        <button type="button" className="button secondary" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Previous</button>
+        <span>Page {page} of {pageCount}</span>
+        <button type="button" className="button secondary" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next</button>
+      </div>
+    </div>
+  );
+}
+
+function ProductPicker({ api, notify, value, onChange, availableOnly = false }) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const debouncedQuery = useDebouncedValue(query);
+  const { data, loading, retry } = useResource(() => {
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+      q: debouncedQuery
+    });
+    if (availableOnly) params.set('available_only', '1');
+    return api(`/products?${params}`);
+  }, [api, page, debouncedQuery, availableOnly], notify);
+
+  const selectedIsVisible = data?.items.some((product) => String(product.id) === String(value?.id));
+
+  return (
+    <>
+      <div className="toolbar product-picker">
+        <input
+          type="search"
+          placeholder="Search products by name or Stock Keeping Unit"
+          value={query}
+          aria-label="Search products"
+          onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+        />
+        <select
+          aria-label="Product"
+          value={value?.id || ''}
+          disabled={loading}
+          onChange={(event) => {
+            const selected = data?.items.find((product) => String(product.id) === event.target.value);
+            onChange(selected || (String(value?.id) === event.target.value ? value : null));
+          }}
+        >
+          <option value="">Choose a product</option>
+          {value && !selectedIsVisible && (
+            <option value={value.id}>{value.sku} · {value.name}</option>
+          )}
+          {data?.items.map((product) => (
+            <option
+              value={product.id}
+              disabled={availableOnly && Number(product.stock_quantity) < 1}
+              key={product.id}
+            >
+              {product.sku} · {product.name}{product.stock_quantity === undefined ? '' : ` (${product.stock_quantity} available)`}
+            </option>
+          ))}
+        </select>
+      </div>
+      {loading && <Loading label="Loading products…" />}
+      {!loading && !data && <LoadFailure onRetry={retry} />}
+      {data && <Pagination page={data.page} total={data.total} onPageChange={setPage} />}
+    </>
   );
 }
 
@@ -138,14 +240,28 @@ export function InventoryPage({ api, user, notify, openForm }) {
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const debouncedQuery = useDebouncedValue(query);
   const { data, loading, retry } = useResource(
     async () => {
-      const [products, categories, suppliers] = await Promise.all([
-        api('/products'), api('/categories'), api('/suppliers')
+      const params = new URLSearchParams({
+        page: String(page),
+        page_size: String(pageSize),
+        q: debouncedQuery
+      });
+      if (categoryId) params.set('category_id', categoryId);
+      if (lowOnly) params.set('low', '1');
+      const [productPage, categories, suppliers] = await Promise.all([
+        api(`/products?${params}`), api('/categories'), api('/suppliers')
       ]);
-      return { products, categories, suppliers };
+      return {
+        products: productPage.items,
+        pagination: productPage,
+        categories,
+        suppliers
+      };
     },
-    [api, refresh],
+    [api, refresh, page, debouncedQuery, categoryId, lowOnly],
     notify
   );
 
@@ -155,37 +271,34 @@ export function InventoryPage({ api, user, notify, openForm }) {
   const openProductForm = (product = null) => openForm(
     product ? 'Edit product' : 'Add product',
     [
-      { name: 'sku', label: 'SKU', required: true, value: product?.sku },
+      { name: 'sku', label: 'Stock Keeping Unit', required: true, value: product?.sku },
       { name: 'name', label: 'Product name', required: true, value: product?.name },
       { name: 'category_id', label: 'Category', type: 'select', required: true, value: product?.category_id, options: data.categories.map((row) => [row.id, row.name]) },
       { name: 'supplier_id', label: 'Supplier', type: 'select', value: product?.supplier_id, options: [['', 'No supplier'], ...data.suppliers.map((row) => [row.id, row.name])] },
-      { name: 'size', label: 'Size', value: product?.size },
-      { name: 'material', label: 'Material', value: product?.material },
+      { name: 'size', label: 'Size / specification', required: true, value: product?.size },
+      { name: 'material', label: 'Material', required: true, value: product?.material },
+      { name: 'thread_type', label: 'Thread type', required: true, value: product?.thread_type },
+      { name: 'grade_type', label: 'Grade type', required: true, value: product?.grade_type },
       { name: 'price', label: 'Selling price (PHP)', type: 'number', step: '0.01', min: '0', required: true, value: product?.price }
     ],
     async (values) => {
+      const input = parseForm(productInputSchema, values);
       await api(product ? `/products/${product.id}` : '/products', {
         method: product ? 'PUT' : 'POST',
-        body: JSON.stringify(values)
+        body: JSON.stringify(input)
       });
       notify(product ? 'Product updated.' : 'Product added. Use Stock-in to record its starting stock.');
       setRefresh((value) => value + 1);
     }
   );
 
-  const filteredProducts = data.products.filter((product) => {
-    const text = `${product.sku} ${product.name} ${product.category_name} ${product.material || ''}`.toLowerCase();
-    return text.includes(query.toLowerCase())
-      && (!categoryId || String(product.category_id) === categoryId)
-      && (!lowOnly || Number(product.stock_quantity) <= Number(product.reorder_level));
-  });
-
   async function deleteProduct(productId) {
     if (!confirm('Delete this product? Products used in sales cannot be deleted.')) return;
     try {
       await api(`/products/${productId}`, { method: 'DELETE' });
       notify('Product deleted.');
-      setRefresh((value) => value + 1);
+      if (data.products.length === 1 && page > 1) setPage((value) => value - 1);
+      else setRefresh((value) => value + 1);
     } catch (error) {
       notify(error.message, true);
     }
@@ -195,21 +308,21 @@ export function InventoryPage({ api, user, notify, openForm }) {
     <>
       <PageAction><button type="button" className="button primary" onClick={() => openProductForm()}>＋ Add product</button></PageAction>
       <div className="toolbar">
-        <input type="search" placeholder="Search SKU, product, or category" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <select aria-label="Filter by category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+        <input type="search" placeholder="Search Stock Keeping Unit, product, or category" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
+        <select aria-label="Filter by category" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setPage(1); }}>
           <option value="">All categories</option>
           {data.categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}
         </select>
-        <label className="inline-check"><input type="checkbox" checked={lowOnly} onChange={(event) => setLowOnly(event.target.checked)} /> Low stock only</label>
+        <label className="inline-check"><input type="checkbox" checked={lowOnly} onChange={(event) => { setLowOnly(event.target.checked); setPage(1); }} /> Low stock only</label>
       </div>
       <Table
-        headers={['SKU', 'Product', 'Category', 'Size / material', 'Price', 'In stock', 'Actions']}
-        rows={filteredProducts.map((product) => (
+        headers={['Stock Keeping Unit', 'Product', 'Category', 'Size / material / thread / grade', 'Price', 'In stock', 'Actions']}
+        rows={data.products.map((product) => (
           <tr key={product.id}>
             <td><strong>{product.sku}</strong></td>
             <td>{product.name}</td>
             <td>{product.category_name}</td>
-            <td>{[product.size, product.material].filter(Boolean).join(' · ') || '—'}</td>
+            <td>{[product.size, product.material, product.thread_type, product.grade_type].filter(Boolean).join(' · ') || '—'}</td>
             <td>{money(product.price)}</td>
             <td>{Number(product.stock_quantity) <= Number(product.reorder_level) ? <span className="stock-number">{product.stock_quantity}</span> : product.stock_quantity}</td>
             <td><div className="table-actions">
@@ -220,6 +333,7 @@ export function InventoryPage({ api, user, notify, openForm }) {
         ))}
         empty="No matching products."
       />
+      <Pagination page={data.pagination.page} total={data.pagination.total} onPageChange={setPage} />
     </>
   );
 }
@@ -227,9 +341,10 @@ export function InventoryPage({ api, user, notify, openForm }) {
 export function SalesPage({ api, notify, setPage }) {
   const [lookups, setLookups] = useState(null);
   const [cart, setCart] = useState([]);
-  const [productId, setProductId] = useState('');
+  const [selectedProduct, setSelectedProduct] = useState(null);
   const [quantity, setQuantity] = useState('1');
   const [customerId, setCustomerId] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('Cash');
   const [status, setStatus] = useState('Completed');
   const [loading, setLoading] = useState(true);
   const [lookupError, setLookupError] = useState(false);
@@ -239,9 +354,9 @@ export function SalesPage({ api, notify, setPage }) {
     let active = true;
     setLoading(true);
     setLookupError(false);
-    Promise.all([api('/products'), api('/categories'), api('/suppliers'), api('/customers')])
-      .then(([products, categories, suppliers, customers]) => {
-        if (active) setLookups({ products, categories, suppliers, customers });
+    api('/customers')
+      .then((customers) => {
+        if (active) setLookups({ customers });
       })
       .catch((error) => {
         if (active) {
@@ -257,7 +372,7 @@ export function SalesPage({ api, notify, setPage }) {
   if (lookupError || !lookups) return <LoadFailure onRetry={() => setLookupAttempt((value) => value + 1)} />;
 
   function addToCart() {
-    const product = lookups.products.find((row) => String(row.id) === productId);
+    const product = selectedProduct;
     const count = Number(quantity);
     if (!product || !Number.isInteger(count) || count < 1) {
       notify('Choose a product and valid quantity.', true);
@@ -277,6 +392,7 @@ export function SalesPage({ api, notify, setPage }) {
         stock_quantity: Number(product.stock_quantity),
         quantity: count
       }]);
+    setQuantity('1');
   }
 
   function changeQuantity(index, rawValue) {
@@ -297,11 +413,12 @@ export function SalesPage({ api, notify, setPage }) {
     try {
       const result = await api('/orders', {
         method: 'POST',
-        body: JSON.stringify({
+        body: JSON.stringify(parseForm(orderInputSchema, {
           customer_id: customerId || null,
           status,
+          payment_method: paymentMethod,
           items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity }))
-        })
+        }))
       });
       setCart([]);
       notify(`Order #${result.id} saved as ${result.status.toLowerCase()} for ${money(result.total_amount)}.`);
@@ -316,15 +433,8 @@ export function SalesPage({ api, notify, setPage }) {
     <div className="cart-layout">
       <section className="panel">
         <div className="panel-heading"><div><h2>Build a sale</h2><p>Add products to the current order</p></div></div>
+        <ProductPicker api={api} notify={notify} value={selectedProduct} onChange={setSelectedProduct} availableOnly />
         <div className="toolbar">
-          <select aria-label="Product" value={productId} onChange={(event) => setProductId(event.target.value)}>
-            <option value="">Choose a product</option>
-            {lookups.products.map((product) => (
-              <option value={product.id} disabled={Number(product.stock_quantity) < 1} key={product.id}>
-                {product.sku} · {product.name} ({product.stock_quantity} available)
-              </option>
-            ))}
-          </select>
           <input type="number" min="1" value={quantity} aria-label="Quantity" onChange={(event) => setQuantity(event.target.value)} />
           <button type="button" id="add-to-cart" className="button secondary" onClick={addToCart}>Add item</button>
         </div>
@@ -353,6 +463,12 @@ export function SalesPage({ api, notify, setPage }) {
             <option value="Completed">Completed</option><option value="Pending">Pending</option>
           </select>
         </label>
+        <label className="form-grid-label">Payment method
+          <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>
+            <option value="Cash">Cash</option><option value="GCash">GCash</option>
+            <option value="Bank transfer">Bank transfer</option><option value="Credit">Credit</option><option value="Other">Other</option>
+          </select>
+        </label>
         <div className="total-line"><span>Total</span><strong>{money(total)}</strong></div>
         <button type="button" id="checkout-button" className="button primary wide" onClick={checkout}>Save order</button>
       </section>
@@ -360,7 +476,7 @@ export function SalesPage({ api, notify, setPage }) {
   );
 }
 
-export function OrdersPage({ api, notify, openInfo }) {
+export function OrdersPage({ api, user, notify, openInfo }) {
   const [refresh, setRefresh] = useRefresh();
   const { data: orders, loading, retry } = useResource(() => api('/orders'), [api, refresh], notify);
 
@@ -378,9 +494,10 @@ export function OrdersPage({ api, notify, openInfo }) {
     try {
       const order = await api(`/orders/${orderId}`);
       openInfo(`Order #${order.id}`, <>
-        <div><strong>Customer:</strong> {order.customer_name || 'Walk-in'}</div>
-        <div><strong>Staff:</strong> {order.staff_name}</div>
+        {user.role !== 'Customer' && <div><strong>Customer:</strong> {order.customer_name || 'Walk-in'}</div>}
+        {user.role !== 'Customer' && <div><strong>Staff:</strong> {order.staff_name}</div>}
         <div><strong>Date:</strong> {dateTime(order.created_at)}</div>
+        <div><strong>Payment method:</strong> {order.payment_method || 'Not specified'}</div>
         <div><strong>Status:</strong> <Badge status={order.status} /></div>
         <div><strong>Items:</strong></div>
         {order.items.map((item, index) => <div key={`${item.sku}-${index}`}>{item.quantity} × {item.name} ({item.sku}) — {money(item.line_total)}</div>)}
@@ -393,22 +510,25 @@ export function OrdersPage({ api, notify, openInfo }) {
 
   if (loading) return <Loading />;
   if (!orders) return <LoadFailure onRetry={retry} />;
+  const isCustomer = user.role === 'Customer';
   return (
     <Table
-      headers={['Order', 'Customer', 'Staff', 'Items', 'Date', 'Total', 'Status', 'Actions']}
+      headers={isCustomer
+        ? ['Order', 'Items', 'Date', 'Total', 'Status', 'Actions']
+        : ['Order', 'Customer', 'Staff', 'Items', 'Date', 'Total', 'Status', 'Actions']}
       rows={orders.map((order) => (
         <tr key={order.id}>
           <td><strong>#{order.id}</strong></td>
-          <td>{order.customer_name || 'Walk-in'}</td>
-          <td>{order.staff_name}</td>
+          {!isCustomer && <td>{order.customer_name || 'Walk-in'}</td>}
+          {!isCustomer && <td>{order.staff_name}</td>}
           <td>{order.item_count}</td>
           <td>{dateTime(order.created_at)}</td>
           <td>{money(order.total_amount)}</td>
           <td><Badge status={order.status} /></td>
           <td><div className="table-actions">
             <button type="button" className="button secondary" onClick={() => showDetails(order.id)}>Details</button>
-            {order.status === 'Pending' && <button type="button" className="button secondary" onClick={() => updateStatus(order, 'Completed')}>Complete</button>}
-            {order.status !== 'Cancelled' && <button type="button" className="button danger" onClick={() => {
+            {!isCustomer && order.status === 'Pending' && <button type="button" className="button secondary" onClick={() => updateStatus(order, 'Completed')}>Complete</button>}
+            {!isCustomer && order.status !== 'Cancelled' && <button type="button" className="button danger" onClick={() => {
               if (confirm(`Cancel order #${order.id}? Its items will be returned to stock.`)) updateStatus(order, 'Cancelled');
             }}>Cancel</button>}
           </div></td>
@@ -419,14 +539,291 @@ export function OrdersPage({ api, notify, openInfo }) {
   );
 }
 
+export function AttendancePage({ api, user, notify, openForm }) {
+  const [refresh, setRefresh] = useRefresh();
+  const [pin, setPin] = useState('');
+  const [saving, setSaving] = useState(false);
+  const { data, loading, retry } = useResource(() => api('/attendance'), [api, refresh], notify);
+
+  if (loading) return <Loading />;
+  if (!data) return <LoadFailure onRetry={retry} />;
+
+  const isAdmin = user.role === 'Admin';
+
+  function managePin() {
+    const fields = [
+      ...(data.has_pin ? [{
+        name: 'current_pin',
+        label: 'Current PIN',
+        type: 'password',
+        required: true,
+        minlength: '6',
+        maxlength: '6',
+        inputMode: 'numeric'
+      }] : []),
+      { name: 'new_pin', label: 'New six-digit PIN', type: 'password', required: true, minlength: '6', maxlength: '6', inputMode: 'numeric' },
+      { name: 'confirm_pin', label: 'Confirm new PIN', type: 'password', required: true, minlength: '6', maxlength: '6', inputMode: 'numeric' }
+    ];
+    openForm(data.has_pin ? 'Change attendance PIN' : 'Set attendance PIN', fields, async (values) => {
+      if (values.new_pin !== values.confirm_pin) throw new Error('PINs do not match.');
+      await api('/attendance/pin', {
+        method: 'PUT',
+        body: JSON.stringify({ current_pin: values.current_pin || undefined, new_pin: values.new_pin })
+      });
+      notify('Attendance PIN saved.');
+      setRefresh((value) => value + 1);
+    });
+  }
+
+  async function clockInOrOut(event) {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(pin)) {
+      notify('Enter your six-digit attendance PIN.', true);
+      return;
+    }
+    const action = data.current_record ? 'clock-out' : 'clock-in';
+    setSaving(true);
+    try {
+      await api(`/attendance/${action}`, {
+        method: 'POST',
+        body: JSON.stringify({ pin })
+      });
+      setPin('');
+      notify(action === 'clock-in' ? 'Clocked in successfully.' : 'Clocked out successfully.');
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const records = data.records || [];
+  return (
+    <>
+      {!isAdmin && (
+        <section className="panel attendance-clock">
+          <div className="panel-heading">
+            <div>
+              <h2>Time clock</h2>
+              <p>{data.current_record
+                ? `Clocked in at ${dateTime(data.current_record.time_in)}`
+                : 'You are currently clocked out.'}</p>
+            </div>
+            <button type="button" className="button secondary" onClick={managePin}>
+              {data.has_pin ? 'Change PIN' : 'Set PIN'}
+            </button>
+          </div>
+          {data.has_pin ? (
+            <form className="toolbar attendance-clock-form" onSubmit={clockInOrOut}>
+              <label>Six-digit PIN
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength="6"
+                  value={pin}
+                  onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  required
+                />
+              </label>
+              <button type="submit" className="button primary" disabled={saving}>
+                {saving ? 'Saving…' : (data.current_record ? 'Clock out' : 'Clock in')}
+              </button>
+            </form>
+          ) : (
+            <div className="empty-state">Set your attendance PIN before clocking in.</div>
+          )}
+        </section>
+      )}
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>{isAdmin ? 'Staff attendance records' : 'My attendance history'}</h2>
+            <p>{isAdmin ? 'Review time-in and time-out records for staff.' : 'Your most recent attendance records.'}</p>
+          </div>
+        </div>
+        <Table
+          headers={isAdmin
+            ? ['Staff', 'PIN ID', 'Time in', 'Time out', 'Role']
+            : ['PIN ID', 'Time in', 'Time out', 'Role', 'Status']}
+          rows={records.map((record) => (
+            <tr key={record.attendance_id}>
+              {isAdmin
+                ? <td><strong>{record.staff_name || `Staff #${record.staff_id}`}</strong><small className="muted"> {record.username || ''}</small></td>
+                : null}
+              <td>{record.pin_id}</td>
+              <td>{dateTime(record.time_in)}</td>
+              <td>{dateTime(record.time_out)}</td>
+              <td>{record.role}</td>
+              {!isAdmin && <td>{record.time_out ? 'Clocked out' : 'Clocked in'}</td>}
+            </tr>
+          ))}
+          empty={isAdmin ? 'No staff attendance has been recorded.' : 'You have no attendance records yet.'}
+        />
+      </section>
+    </>
+  );
+}
+
+export function CustomerShopPage({ api, notify, setPage }) {
+  const [query, setQuery] = useState('');
+  const [catalogPage, setCatalogPage] = useState(1);
+  const [cart, setCart] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const debouncedQuery = useDebouncedValue(query);
+  const { data: productPage, loading, retry } = useResource(() => {
+    const params = new URLSearchParams({
+      page: String(catalogPage),
+      page_size: String(pageSize),
+      q: debouncedQuery
+    });
+    return api(`/products?${params}`);
+  }, [api, catalogPage, debouncedQuery], notify);
+
+  if (loading) return <Loading />;
+  if (!productPage) return <LoadFailure onRetry={retry} />;
+
+  function addToCart(product) {
+    setCart((items) => {
+      const current = items.find((item) => item.id === product.id);
+      return current
+        ? items.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
+        : [...items, { ...product, quantity: 1 }];
+    });
+  }
+
+  function changeQuantity(productId, rawValue) {
+    const quantity = Number(rawValue);
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      notify('Quantity must be a positive whole number.', true);
+      return;
+    }
+    setCart((items) => items.map((item) => item.id === productId ? { ...item, quantity } : item));
+  }
+
+  async function placeOrder() {
+    if (!cart.length) {
+      notify('Add at least one product to your cart.', true);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const order = await api('/orders', {
+        method: 'POST',
+        body: JSON.stringify(parseForm(orderInputSchema, {
+          items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity }))
+        }))
+      });
+      setCart([]);
+      notify(`Order #${order.id} placed. Staff will process it shortly.`);
+      setPage('orders');
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const total = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
+  return (
+    <>
+      <div className="panel-heading customer-intro">
+        <div><h2>Browse products</h2><p>Available products are shown below. Your order will be sent to the store for processing.</p></div>
+      </div>
+      <div className="toolbar">
+        <input type="search" placeholder="Search products" value={query} onChange={(event) => { setQuery(event.target.value); setCatalogPage(1); }} />
+      </div>
+      <Table
+        headers={['Product', 'Category', 'Size / material / thread / grade', 'Price', 'Availability', 'Action']}
+        rows={productPage.items.map((product) => (
+          <tr key={product.id}>
+            <td><strong>{product.name}</strong><small className="muted"> {product.sku}</small></td>
+            <td>{product.category_name || '—'}</td>
+            <td>{[product.size, product.material, product.thread_type, product.grade_type].filter(Boolean).join(' · ') || '—'}</td>
+            <td>{money(product.price)}</td>
+            <td><Badge status="In stock" /></td>
+            <td><button type="button" className="button secondary" onClick={() => addToCart(product)}>Add to cart</button></td>
+          </tr>
+        ))}
+        empty="No products are currently available."
+      />
+      <Pagination page={productPage.page} total={productPage.total} onPageChange={setCatalogPage} />
+      <section className="panel customer-cart">
+        <div className="panel-heading"><div><h2>Your cart</h2><p>Orders are created as pending and processed by staff.</p></div></div>
+        {cart.map((item) => (
+          <div className="cart-item" key={item.id}>
+            <div><strong>{item.name}</strong><small>{money(item.price)} each</small></div>
+            <input
+              className="cart-qty"
+              type="number"
+              min="1"
+              value={item.quantity}
+              aria-label={`Quantity for ${item.name}`}
+              onChange={(event) => changeQuantity(item.id, event.target.value)}
+            />
+            <strong>{money(Number(item.price) * item.quantity)}</strong>
+            <button type="button" className="icon-button" aria-label={`Remove ${item.name}`} onClick={() => setCart((items) => items.filter((row) => row.id !== item.id))}>×</button>
+          </div>
+        ))}
+        {!cart.length && <div className="empty-state">Your cart is empty.</div>}
+        <div className="total-line"><span>Total</span><strong>{money(total)}</strong></div>
+        <button type="button" className="button primary wide" disabled={!cart.length || submitting} onClick={placeOrder}>
+          {submitting ? 'Placing order…' : 'Place order'}
+        </button>
+      </section>
+    </>
+  );
+}
+
+export function CustomerProfilePage({ api, notify, onProfileNameChange }) {
+  const [refresh, setRefresh] = useRefresh();
+  const [saving, setSaving] = useState(false);
+  const { data: profile, loading, retry } = useResource(() => api('/customer/profile'), [api, refresh], notify);
+
+  if (loading) return <Loading />;
+  if (!profile) return <LoadFailure onRetry={retry} />;
+
+  async function updateProfile(event) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+      const updated = await api('/customer/profile', { method: 'PUT', body: JSON.stringify(values) });
+      onProfileNameChange(updated.name);
+      notify('Profile updated.');
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="panel profile-panel">
+      <div className="panel-heading"><div><h2>Contact details</h2><p>Update the name and contact details used for your orders.</p></div></div>
+      <form className="profile-form" onSubmit={updateProfile}>
+        <label>Full name<input name="name" autoComplete="name" maxLength="120" defaultValue={profile.name} required /></label>
+        <label>Username<input value={profile.username} disabled /></label>
+        <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" defaultValue={profile.phone || ''} /></label>
+        <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" defaultValue={profile.email || ''} /></label>
+        <label className="full">Address<textarea name="address" maxLength="200" defaultValue={profile.address || ''} /></label>
+        <button type="submit" className="button primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+      </form>
+    </section>
+  );
+}
+
 export function StockInPage({ api, notify, openForm }) {
   const [refresh, setRefresh] = useRefresh();
+  const [selectedProduct, setSelectedProduct] = useState(null);
   const { data, loading, retry } = useResource(
     async () => {
-      const [rows, products, suppliers] = await Promise.all([
-        api('/stock-in'), api('/products'), api('/suppliers')
+      const [rows, suppliers] = await Promise.all([
+        api('/stock-in'), api('/suppliers')
       ]);
-      return { rows, products, suppliers };
+      return { rows, suppliers };
     },
     [api, refresh],
     notify
@@ -435,14 +832,18 @@ export function StockInPage({ api, notify, openForm }) {
   if (loading) return <Loading />;
   if (!data) return <LoadFailure onRetry={retry} />;
   function addStockIn() {
+    if (!selectedProduct) {
+      notify('Choose a product before recording stock-in.', true);
+      return;
+    }
     openForm('Record stock-in', [
-      { name: 'product_id', label: 'Product', type: 'select', required: true, options: data.products.map((product) => [product.id, `${product.sku} · ${product.name}`]) },
+      { name: 'product_id', label: 'Product', type: 'select', required: true, value: selectedProduct.id, options: [[selectedProduct.id, `${selectedProduct.sku} · ${selectedProduct.name}`]] },
       { name: 'supplier_id', label: 'Supplier', type: 'select', options: [['', 'No supplier'], ...data.suppliers.map((supplier) => [supplier.id, supplier.name])] },
       { name: 'quantity', label: 'Quantity received', type: 'number', min: '1', required: true },
       { name: 'cost_per_unit', label: 'Cost per unit (PHP)', type: 'number', min: '0', step: '0.01', required: true },
       { name: 'notes', label: 'Notes', type: 'textarea', full: true }
     ], async (values) => {
-      await api('/stock-in', { method: 'POST', body: JSON.stringify(values) });
+      await api('/stock-in', { method: 'POST', body: JSON.stringify(parseForm(stockInInputSchema, values)) });
       notify('Stock-in recorded and inventory updated.');
       setRefresh((value) => value + 1);
     });
@@ -450,6 +851,7 @@ export function StockInPage({ api, notify, openForm }) {
 
   return (
     <>
+      <ProductPicker api={api} notify={notify} value={selectedProduct} onChange={setSelectedProduct} />
       <PageAction><button type="button" className="button primary" onClick={addStockIn}>＋ Record stock-in</button></PageAction>
       <Table
         headers={['Date', 'Product', 'Supplier', 'Quantity', 'Cost / unit', 'Recorded by', 'Notes']}
@@ -472,17 +874,14 @@ export function StockInPage({ api, notify, openForm }) {
 
 export function CategoriesPage({ api, notify, openForm }) {
   const [refresh, setRefresh] = useRefresh();
-  const { data, loading, retry } = useResource(
-    async () => {
-      const [categories, products] = await Promise.all([api('/categories'), api('/products')]);
-      return { categories, products };
-    },
+  const { data: categories, loading, retry } = useResource(
+    () => api('/categories'),
     [api, refresh],
     notify
   );
 
   if (loading) return <Loading />;
-  if (!data) return <LoadFailure onRetry={retry} />;
+  if (!categories) return <LoadFailure onRetry={retry} />;
   return (
     <>
       <PageAction>
@@ -497,11 +896,11 @@ export function CategoriesPage({ api, notify, openForm }) {
       </PageAction>
       <Table
         headers={['Category', 'Description', 'Products']}
-        rows={data.categories.map((category) => (
+        rows={categories.map((category) => (
           <tr key={category.id}>
             <td><strong>{category.name}</strong></td>
             <td>{category.description || '—'}</td>
-            <td>{data.products.filter((product) => Number(product.category_id) === Number(category.id)).length || '—'}</td>
+            <td>{category.product_count || '—'}</td>
           </tr>
         ))}
         empty="No categories added."
@@ -510,9 +909,10 @@ export function CategoriesPage({ api, notify, openForm }) {
   );
 }
 
-function contactFields(record = {}, includeAddress = false) {
+function contactFields(record = {}, includeAddress = false, includeContactPerson = false) {
   return [
     { name: 'name', label: 'Name', required: true, value: record.name },
+    ...(includeContactPerson ? [{ name: 'contact_person', label: 'Contact person', value: record.contact_person }] : []),
     { name: 'phone', label: 'Phone', value: record.phone },
     { name: 'email', label: 'Email', type: 'email', value: record.email },
     ...(includeAddress ? [{ name: 'address', label: 'Address', type: 'textarea', full: true, value: record.address }] : [])
@@ -526,9 +926,10 @@ export function SuppliersPage({ api, user, notify, openForm }) {
   if (loading) return <Loading />;
   if (!suppliers) return <LoadFailure onRetry={retry} />;
   const isAdmin = user.role === 'Admin';
+  const canManage = isAdmin || user.role === 'Staff';
 
   function addSupplier() {
-    openForm('Add supplier', contactFields({ address: '' }, true), async (values) => {
+    openForm('Add supplier', contactFields({ address: '' }, true, true), async (values) => {
       await api('/suppliers', { method: 'POST', body: JSON.stringify(values) });
       notify('Supplier added.');
       setRefresh((value) => value + 1);
@@ -548,22 +949,23 @@ export function SuppliersPage({ api, user, notify, openForm }) {
 
   return (
     <>
-      {isAdmin && <PageAction><button type="button" className="button primary" onClick={addSupplier}>＋ Add supplier</button></PageAction>}
+      {canManage && <PageAction><button type="button" className="button primary" onClick={addSupplier}>＋ Add supplier</button></PageAction>}
       <Table
-        headers={['Supplier', 'Phone', 'Email', 'Address', ...(isAdmin ? ['Actions'] : [])]}
+        headers={['Supplier', 'Contact person', 'Phone', 'Email', 'Address', ...(canManage ? ['Actions'] : [])]}
         rows={suppliers.map((supplier) => (
           <tr key={supplier.id}>
             <td><strong>{supplier.name}</strong></td>
+            <td>{supplier.contact_person || '—'}</td>
             <td>{supplier.phone || '—'}</td>
             <td>{supplier.email || '—'}</td>
             <td>{supplier.address || '—'}</td>
-            {isAdmin && <td><div className="table-actions">
-              <button type="button" className="button secondary" onClick={() => openForm('Edit supplier', contactFields(supplier, true), async (values) => {
+            {canManage && <td><div className="table-actions">
+              <button type="button" className="button secondary" onClick={() => openForm('Edit supplier', contactFields(supplier, true, true), async (values) => {
                 await api(`/suppliers/${supplier.id}`, { method: 'PUT', body: JSON.stringify(values) });
                 notify('Supplier updated.');
                 setRefresh((value) => value + 1);
               })}>Edit</button>
-              <button type="button" className="button danger" onClick={() => deleteSupplier(supplier.id)}>Delete</button>
+              {isAdmin && <button type="button" className="button danger" onClick={() => deleteSupplier(supplier.id)}>Delete</button>}
             </div></td>}
           </tr>
         ))}
@@ -573,27 +975,49 @@ export function SuppliersPage({ api, user, notify, openForm }) {
   );
 }
 
-export function CustomersPage({ api, notify, openForm }) {
+export function CustomersPage({ api, user, notify, openForm }) {
   const [refresh, setRefresh] = useRefresh();
   const { data: customers, loading, retry } = useResource(() => api('/customers'), [api, refresh], notify);
 
   if (loading) return <Loading />;
   if (!customers) return <LoadFailure onRetry={retry} />;
+  const isAdmin = user.role === 'Admin';
+
+  async function deleteCustomer(id) {
+    if (!confirm('Delete this customer record?')) return;
+    try {
+      await api(`/customers/${id}`, { method: 'DELETE' });
+      notify('Customer deleted.');
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      notify(error.message, true);
+    }
+  }
+
   return (
     <>
-      <PageAction><button type="button" className="button primary" onClick={() => openForm('Add customer', contactFields(), async (values) => {
+      <PageAction><button type="button" className="button primary" onClick={() => openForm('Add customer', contactFields({}, true), async (values) => {
         await api('/customers', { method: 'POST', body: JSON.stringify(values) });
         notify('Customer added.');
         setRefresh((value) => value + 1);
       })}>＋ Add customer</button></PageAction>
       <Table
-        headers={['Customer', 'Phone', 'Email', 'Added']}
+        headers={['Customer', 'Phone', 'Email', 'Address', 'Added', 'Actions']}
         rows={customers.map((customer) => (
           <tr key={customer.id}>
             <td><strong>{customer.name}</strong></td>
             <td>{customer.phone || '—'}</td>
             <td>{customer.email || '—'}</td>
+            <td>{customer.address || '—'}</td>
             <td>{dateTime(customer.created_at)}</td>
+            <td><div className="table-actions">
+              <button type="button" className="button secondary" onClick={() => openForm('Edit customer', contactFields(customer, true), async (values) => {
+                await api(`/customers/${customer.id}`, { method: 'PUT', body: JSON.stringify(values) });
+                notify('Customer updated.');
+                setRefresh((value) => value + 1);
+              })}>Edit</button>
+              {isAdmin && <button type="button" className="button danger" onClick={() => deleteCustomer(customer.id)}>Delete</button>}
+            </div></td>
           </tr>
         ))}
         empty="No customers added."
@@ -657,7 +1081,7 @@ export function ReportsPage({ api, notify }) {
       <section className="panel">
         <div className="panel-heading"><div><h2>Low-stock products</h2><p>Current quantity is at or below reorder level</p></div></div>
         <Table
-          headers={['SKU', 'Product', 'Category', 'In stock', 'Reorder at']}
+          headers={['Stock Keeping Unit', 'Product', 'Category', 'In stock', 'Reorder at']}
           rows={lowStock.map((product) => (
             <tr key={product.id}>
               <td><strong>{product.sku}</strong></td><td>{product.name}</td><td>{product.category_name}</td>
@@ -678,11 +1102,14 @@ export function UsersPage({ api, user, notify, openForm }) {
   if (loading) return <Loading />;
   if (!users) return <LoadFailure onRetry={retry} />;
   function userFields(record = null) {
+    const roleOptions = record?.role === 'Customer'
+      ? [['Customer', 'Customer'], ['Staff', 'Staff'], ['Admin', 'Admin']]
+      : [['Staff', 'Staff'], ['Admin', 'Admin']];
     return [
       { name: 'name', label: 'Full name', required: true, value: record?.name },
       { name: 'username', label: 'Username', required: true, value: record?.username },
       { name: 'password', label: record ? 'New password (leave blank to keep current)' : 'Temporary password (12+ characters)', type: 'password', required: !record, minlength: '12' },
-      { name: 'role', label: 'Role', type: 'select', required: true, value: record?.role || 'Staff', options: [['Staff', 'Staff'], ['Admin', 'Admin']] },
+      { name: 'role', label: 'Role', type: 'select', required: true, value: record?.role || 'Staff', options: roleOptions },
       ...(record ? [{ name: 'active', label: 'Account status', type: 'select', value: record.active ? 'true' : 'false', options: [['true', 'Active'], ['false', 'Inactive']] }] : [])
     ];
   }

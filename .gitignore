@@ -1,7 +1,9 @@
 backend/node_modules/
 frontend/node_modules/
+shared/node_modules/
 frontend/dist/
-backend/.env
-backend/.env.*
-!backend/.env.example
+# Local environment files may contain secrets.
+.env
+.env.*
+!.env.example
 npm-debug.log*

@@ -1,6 +1,6 @@
 # Mati Bolts Center — Inventory and Sales
 
-A staff-operated inventory and sales management system using a React frontend, an Express API, and the Supabase Data API.
+An inventory and sales management system with role-specific admin, staff, and customer experiences, using a React frontend, an Express API, and the Supabase Data API.
 
 ## Requirements
 
@@ -9,8 +9,14 @@ A staff-operated inventory and sales management system using a React frontend, a
 
 ## Setup
 
-1. In your Supabase project, enable the **Data API**. In the SQL Editor, run `database/schema.sql`, `database/seed.sql`, and then `database/data-api-functions.sql`, in that order.
-2. In `backend/`, install dependencies and create your local environment file:
+1. In your Supabase project, enable the **Data API**. Back up existing data, then run `database/schema.sql`, `database/seed.sql`, and `database/data-api-functions.sql`, in that order. The schema migration renames the existing ID/name/quantity columns to the final data-dictionary names without dropping the eight tables or their records, adds the missing product/contact/payment fields, and reapplies the foreign-key actions. Rerun all three files in this order when updating an existing project.
+2. Install the shared validation dependency from the repository root:
+
+   ```powershell
+   npm --prefix shared install
+   ```
+
+3. In `backend/`, install dependencies and create your local environment file:
 
    ```powershell
    cd backend
@@ -18,7 +24,7 @@ A staff-operated inventory and sales management system using a React frontend, a
    Copy-Item .env.example .env
    ```
 
-3. In `backend/.env`, set `SUPABASE_URL` to your project URL and `SUPABASE_SERVICE_ROLE_KEY` to the server-only service role key from **Project Settings → API Keys**. Keep the service role key private; never put it in frontend code or share it. The backend uses the Data API for all table access. Set a random `JWT_SECRET` of at least 32 characters and a unique initial admin password of at least 12 characters. PowerShell can generate a JWT secret with:
+4. In `backend/.env`, set `SUPABASE_URL` to your project URL and `SUPABASE_SERVICE_ROLE_KEY` to the server-only secret/service-role key from **Project Settings → API Keys**. Keep this key private; never put it in frontend code or share it. The backend uses the Data API for all table access. Set a random `JWT_SECRET` of at least 32 characters and a unique initial admin password of at least 12 characters. PowerShell can generate a JWT secret with:
 
    ```powershell
    $bytes = New-Object byte[] 48
@@ -27,20 +33,20 @@ A staff-operated inventory and sales management system using a React frontend, a
    ```
 
    Keep `SUPABASE_SERVICE_ROLE_KEY` and `JWT_SECRET` private, and do not commit `.env`. The schema enables row-level security and grants table access only to the backend's service role; the Data API functions are also restricted to that role.
-4. Create the first administrator:
+5. Create the first administrator:
 
    ```powershell
    npm run seed:users
    ```
 
-5. Install the frontend dependencies and build the React app:
+6. Install the frontend dependencies and build the React app:
 
    ```powershell
    npm --prefix ../frontend install
    npm --prefix ../frontend run build
    ```
 
-6. Start the server and open the application:
+7. Start the server and open the application:
 
    ```powershell
    npm start
@@ -48,21 +54,38 @@ A staff-operated inventory and sales management system using a React frontend, a
 
    Open `http://localhost:3000`. The Express server serves the frontend and API from one origin. For access from other computers, set `HOST=0.0.0.0` in `.env`, allow the chosen port through the host firewall, and open the server's LAN address from those computers.
 
-To check the backend JavaScript after setup, run `npm run check` from `backend/`. To rebuild the frontend later, run `npm run build:frontend` from `backend/`.
+To check the backend JavaScript after setup, run `npm run check` from `backend/`. Run `npm test` there to verify role authorization, and `npm --prefix shared test` from the repository root to verify shared validation. To rebuild the frontend later, run `npm run build:frontend` from `backend/`.
 
 For frontend development with Vite, start the backend with `npm start` in `backend/`, then run `npm install` and `npm run dev` in `frontend/`. The Vite server proxies `/api` requests to the backend.
 
 The initial admin credentials are the values in `.env`; keep `.env` private and change the initial password after the first sign-in. Do not deploy with the example secret.
 
+## Database model
+
+The core normalized model uses these eight tables and data-dictionary fields: `category` (`category_id`, `category_name`, `description`), `product` (`product_id`, `product_name`, `size_spec`, `material`, `thread_type`, `grade_type`, `unit_price`, `stock_qty`, `reorder_level`, `category_id`, `supplier_id`), `supplier` (`supplier_id`, `supplier_name`, `contact_person`, `phone`, `email`, `address`), `customer` (`customer_id`, `customer_name`, `phone`, `address`), `user` (`user_id`, `full_name`, `username`, `password_hash`, `role`), `sales_order` (`order_id`, `order_date`, `total_amount`, `payment_method`, `customer_id`, `user_id`), `order_item` (`item_id`, `order_id`, `product_id`, `quantity`, `unit_price`, `subtotal`), and `stock_in` (`stock_in_id`, `product_id`, `supplier_id`, `user_id`, `quantity_added`, `date_received`, `cost_per_unit`). App-required fields such as SKU, customer email, account status, notes, and timestamps are retained as additional columns. Price changes are retained in `product_price_history`; staff attendance extends the model with `staff_attendance_pin` and `staff_attendance`.
+
+The schema enforces the requested relationship rules: category updates cascade and category deletion is restricted while products exist; supplier/customer deletion sets their optional references to `NULL`; order and stock-in user references and product history references are restricted; and deleting an order cascades to its order items.
+
+The inventory, customer catalog, sales product picker, and stock-in product picker use server-side 25-item pagination and 300 ms debounced search. Product search is backed by a trigram index. Shared Zod schemas validate matching authentication, product, order, and stock-in forms and backend routes; the API accepts order quantities but never trusts client prices. Password hashes use bcrypt and the `password_hash` column is `varchar(255)`.
+
 ## Included workflows
 
-- Role-protected sign-in and administrator account management
+- Admin accounts have full access, including user and category administration.
+- Staff accounts can handle daily operations and reports, but cannot administer users/categories or delete records.
+- Customers can sign up immediately, browse available products, place orders, view only their own order history, and update their contact profile.
+- Role-protected sign-in, customer registration, and administrator account management
 - Product, category, supplier, and customer records
+- Product specifications (size, material, thread, and grade), supplier contact person, customer address, and sales payment method
 - Sales with server-side prices, stock validation, and transactional stock deduction
 - Transactional stock-in, order history, cancellation with stock restoration
+- Staff PIN clock-in/out, private staff history, and admin-wide attendance records; PINs are stored as hashes
 - Dashboard, sales reports, and low-stock report
 
-All protected API routes require a bearer token. Business calculations and inventory changes happen in the backend; the frontend never connects directly to Supabase. The service role key is used only by the backend and bypasses RLS, so it must remain server-side.
+All protected API routes require a bearer token, and role permissions are enforced by the backend as well as the frontend. Public registration always creates a Customer account; customers cannot select an employee or administrator role. Customer orders are created as pending and are associated with the signed-in customer, and customers can only retrieve their own orders. Business calculations and inventory changes happen in the backend; the frontend never connects directly to Supabase. The service role key is used only by the backend and bypasses RLS, so it must remain server-side.
+
+Attendance permissions are role-specific: staff set their own six-digit PIN and can clock in/out and view only their own records; admins can review all staff records; customers cannot access attendance. PINs are stored as bcrypt hashes and are never returned by the API.
+
+The database defines the requested functions `fn_stock_status`, `fn_order_total`, `fn_daily_sales`, and `fn_sales_report`. It also provides SQL procedures including `sp_create_order`, `sp_update_order_status`, `sp_cancel_order`, and `sp_record_stock_in`. Triggers record product price changes, validate and price order items, deduct/restore stock for order changes and cancellation, and maintain order totals and stock-in counts. `sales_order.status` is constrained text (`Pending`, `Completed`, or `Cancelled`); cancellation uses the dedicated `sp_cancel_order`/`api_cancel_order` path. Procedures are callable with PostgreSQL `CALL`; the app uses API functions because Supabase Data API RPC exposes functions. Order creation, status changes, cancellation, and stock-in are atomic database operations.
 
 ## Frontend files
 

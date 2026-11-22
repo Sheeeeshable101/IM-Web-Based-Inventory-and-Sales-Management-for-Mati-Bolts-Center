@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { customerRegistrationInputSchema, loginInputSchema } from '../../shared/schemas.js';
 import {
+  AttendancePage,
   CategoriesPage,
+  CustomerProfilePage,
+  CustomerShopPage,
   CustomersPage,
   DashboardPage,
   InventoryPage,
@@ -12,12 +16,13 @@ import {
   UsersPage
 } from './pages.jsx';
 
-const pages = {
+const employeePages = {
   dashboard: { title: 'Dashboard', eyebrow: 'OVERVIEW', component: DashboardPage },
   inventory: { title: 'Inventory', eyebrow: 'OPERATIONS', component: InventoryPage },
   sales: { title: 'New sale', eyebrow: 'OPERATIONS', component: SalesPage },
   orders: { title: 'Orders', eyebrow: 'OPERATIONS', component: OrdersPage },
   'stock-in': { title: 'Stock-in', eyebrow: 'OPERATIONS', component: StockInPage },
+  attendance: { title: 'Staff attendance', eyebrow: 'OPERATIONS', component: AttendancePage },
   categories: { title: 'Categories', eyebrow: 'MANAGE', component: CategoriesPage, adminOnly: true },
   suppliers: { title: 'Suppliers', eyebrow: 'MANAGE', component: SuppliersPage },
   customers: { title: 'Customers', eyebrow: 'MANAGE', component: CustomersPage },
@@ -25,13 +30,24 @@ const pages = {
   users: { title: 'Users', eyebrow: 'ADMINISTRATION', component: UsersPage, adminOnly: true }
 };
 
-const navigation = [
+const staffPages = Object.fromEntries(
+  Object.entries(employeePages).filter(([, page]) => !page.adminOnly)
+);
+
+const customerPages = {
+  shop: { title: 'Shop', eyebrow: 'CUSTOMER', component: CustomerShopPage },
+  orders: { title: 'My orders', eyebrow: 'CUSTOMER', component: OrdersPage },
+  profile: { title: 'My profile', eyebrow: 'ACCOUNT', component: CustomerProfilePage }
+};
+
+const employeeNavigation = [
   { page: 'dashboard', icon: '▦', label: 'Dashboard' },
   { caption: 'OPERATIONS' },
   { page: 'inventory', icon: '▤', label: 'Inventory' },
   { page: 'sales', icon: '＋', label: 'New sale' },
   { page: 'orders', icon: '≡', label: 'Orders' },
   { page: 'stock-in', icon: '↓', label: 'Stock-in' },
+  { page: 'attendance', icon: '◷', label: 'Attendance' },
   { caption: 'MANAGE' },
   { page: 'categories', icon: '◫', label: 'Categories', adminOnly: true },
   { page: 'suppliers', icon: '▱', label: 'Suppliers' },
@@ -39,6 +55,22 @@ const navigation = [
   { page: 'reports', icon: '▥', label: 'Reports' },
   { page: 'users', icon: '♧', label: 'Users', adminOnly: true }
 ];
+
+const customerNavigation = [
+  { page: 'shop', icon: '▦', label: 'Shop' },
+  { page: 'orders', icon: '≡', label: 'My orders' },
+  { page: 'profile', icon: '♙', label: 'My profile' }
+];
+
+const staffNavigation = employeeNavigation.filter((item) => !item.adminOnly);
+
+function parseForm(schema, values) {
+  const result = schema.safeParse(values);
+  if (!result.success) {
+    throw new Error(result.error.issues.map((issue) => issue.message).join(' '));
+  }
+  return result.data;
+}
 
 function readSession() {
   const token = localStorage.getItem('mati_bolts_token');
@@ -60,7 +92,10 @@ function clearStoredSession() {
 
 function App() {
   const [session, setSession] = useState(readSession);
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState(() => readSession()?.user.role === 'Customer' ? 'shop' : 'dashboard');
+  const customerMode = session?.user.role === 'Customer';
+  const pages = customerMode ? customerPages : (session?.user.role === 'Staff' ? staffPages : employeePages);
+  const navigation = customerMode ? customerNavigation : (session?.user.role === 'Staff' ? staffNavigation : employeeNavigation);
   const [toastMessage, setToastMessage] = useState(null);
   const [dialog, setDialog] = useState(null);
 
@@ -114,18 +149,39 @@ function App() {
     localStorage.setItem('mati_bolts_token', nextSession.token);
     localStorage.setItem('mati_bolts_user', JSON.stringify(nextSession.user));
     setSession(nextSession);
-    setPage('dashboard');
+    setPage(nextSession.user.role === 'Customer' ? 'shop' : 'dashboard');
   }, [request]);
 
+  const registerCustomer = useCallback(async (values) => {
+    const result = await request('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(values)
+    });
+    const nextSession = { token: result.token, user: result.user };
+    localStorage.setItem('mati_bolts_token', nextSession.token);
+    localStorage.setItem('mati_bolts_user', JSON.stringify(nextSession.user));
+    setSession(nextSession);
+    setPage('shop');
+  }, [request]);
+
+  const updateSessionName = useCallback((name) => {
+    setSession((current) => {
+      if (!current) return current;
+      const next = { ...current, user: { ...current.user, name } };
+      localStorage.setItem('mati_bolts_user', JSON.stringify(next.user));
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
-    if (session && pages[page]?.adminOnly && session.user.role !== 'Admin') {
-      setPage('dashboard');
+    if (session && !pages[page]) {
+      setPage(customerMode ? 'shop' : 'dashboard');
     }
-  }, [page, session]);
+  }, [page, session, pages, customerMode]);
 
-  if (!session) return <LoginScreen onSignIn={signIn} />;
+  if (!session) return <LoginScreen onSignIn={signIn} onRegister={registerCustomer} />;
 
-  const currentPage = pages[page] || pages.dashboard;
+  const currentPage = pages[page] || (customerMode ? customerPages.shop : employeePages.dashboard);
   const Page = currentPage.component;
 
   return (
@@ -133,7 +189,7 @@ function App() {
       <aside className="sidebar">
         <a className="brand" href="#" aria-label="Mati Bolts home" onClick={(event) => {
           event.preventDefault();
-          setPage('dashboard');
+          setPage(customerMode ? 'shop' : 'dashboard');
         }}>
           <span className="brand-mark">MB</span>
           <span><strong>Mati Bolts</strong><small>Inventory &amp; Sales</small></span>
@@ -155,6 +211,9 @@ function App() {
               </button>
             );
           })}
+          <button type="button" className="nav-link" onClick={signOut}>
+            <span aria-hidden="true">↗</span>Log out
+          </button>
         </nav>
         <div className="sidebar-footer">
           <div className="avatar">{session.user.name.slice(0, 1).toUpperCase()}</div>
@@ -162,7 +221,6 @@ function App() {
             <strong>{session.user.name}</strong>
             <small>{session.user.role}</small>
           </div>
-          <button type="button" className="icon-button" title="Sign out" aria-label="Sign out" onClick={signOut}>↗</button>
         </div>
       </aside>
 
@@ -176,6 +234,7 @@ function App() {
             user={session.user}
             notify={notify}
             setPage={setPage}
+            onProfileNameChange={updateSessionName}
             openForm={(title, fields, onSubmit) => setDialog({ type: 'form', title, fields, onSubmit })}
             openInfo={(title, content) => setDialog({ type: 'info', title, content })}
           />
@@ -192,9 +251,10 @@ function App() {
   );
 }
 
-function LoginScreen({ onSignIn }) {
+function LoginScreen({ onSignIn, onRegister }) {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [mode, setMode] = useState('login');
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -202,7 +262,15 @@ function LoginScreen({ onSignIn }) {
     setSubmitting(true);
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     try {
-      await onSignIn(values);
+      if (mode === 'register') {
+        if (values.password !== values.confirmPassword) {
+          throw new Error('Passwords do not match.');
+        }
+        delete values.confirmPassword;
+        await onRegister(parseForm(customerRegistrationInputSchema, values));
+      } else {
+        await onSignIn(parseForm(loginInputSchema, values));
+      }
     } catch (loginError) {
       setError(loginError.message);
     } finally {
@@ -212,17 +280,38 @@ function LoginScreen({ onSignIn }) {
 
   return (
     <div id="login-screen" className="login-screen">
-      <form className="login-card" onSubmit={handleSubmit}>
+      <form key={mode} className="login-card" onSubmit={handleSubmit}>
         <div className="brand-mark">MB</div>
         <p className="eyebrow">MATI BOLTS CENTER</p>
-        <h1>Welcome back</h1>
-        <p className="muted">Sign in to manage inventory and sales.</p>
-        <label>Username<input name="username" autoComplete="username" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+        <h1>{mode === 'register' ? 'Create customer account' : 'Welcome back'}</h1>
+        <p className="muted">{mode === 'register' ? 'Sign up to shop and track your orders.' : 'Sign in to continue to your account.'}</p>
+        {mode === 'register' && (
+          <>
+            <label>Full name<input name="name" autoComplete="name" maxLength="120" required /></label>
+            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" /></label>
+            <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" /></label>
+            <label>Address<textarea name="address" maxLength="200" /></label>
+          </>
+        )}
+        <label>Username<input name="username" autoComplete="username" autoCapitalize="none" required /></label>
+        {mode === 'register' && <p className="muted username-hint">Use 3–32 letters, numbers, dots, underscores, or hyphens.</p>}
+        <label>Password<PasswordInput name="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={mode === 'register' ? 12 : undefined} required /></label>
+        {mode === 'register' && <label>Confirm password<PasswordInput name="confirmPassword" autoComplete="new-password" minLength="12" required /></label>}
         <button className="button primary wide" type="submit" disabled={submitting}>
-          {submitting ? 'Signing in…' : 'Sign in'}
+          {submitting ? (mode === 'register' ? 'Creating account…' : 'Signing in…') : (mode === 'register' ? 'Create account' : 'Sign in')}
         </button>
         <p className="error-message" role="alert">{error}</p>
+        <button
+          type="button"
+          className="auth-switch"
+          disabled={submitting}
+          onClick={() => {
+            setError('');
+            setMode((value) => value === 'login' ? 'register' : 'login');
+          }}
+        >
+          {mode === 'register' ? 'Already have an account? Sign in' : 'New customer? Create an account'}
+        </button>
       </form>
     </div>
   );
@@ -297,6 +386,8 @@ function RecordField({ field }) {
     max: field.max,
     step: field.step,
     minLength: field.minlength,
+    maxLength: field.maxlength,
+    inputMode: field.inputMode,
     defaultValue: field.value ?? ''
   };
   let control;
@@ -310,10 +401,30 @@ function RecordField({ field }) {
     );
   } else if (field.type === 'textarea') {
     control = <textarea {...common} />;
+  } else if (field.type === 'password') {
+    control = <PasswordInput {...common} />;
   } else {
     control = <input {...common} type={field.type || 'text'} inputMode={field.type === 'number' ? 'decimal' : undefined} />;
   }
   return <label className={field.full ? 'full' : undefined}>{field.label}{control}</label>;
+}
+
+function PasswordInput(props) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="password-field">
+      <input {...props} type={visible ? 'text' : 'password'} />
+      <button
+        type="button"
+        className="password-toggle"
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-pressed={visible}
+        onClick={() => setVisible((value) => !value)}
+      >
+        {visible ? 'Hide' : 'Show'}
+      </button>
+    </span>
+  );
 }
 
 export default App;

@@ -1,4 +1,5 @@
-const { requireAuth, requireAdmin } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
+const { requireAdmin, requireStaff, requireStaffMember, requireCustomer } = require('../middleware/roles');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -10,11 +11,22 @@ class HttpError extends Error {
 const wrap = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
 function requireFields(body, fields) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new HttpError(400, 'A JSON object is required.');
+  }
   for (const field of fields) {
     if (body[field] === undefined || body[field] === null || body[field] === '') {
       throw new HttpError(400, `${field} is required.`);
     }
   }
+}
+
+function parseInput(schema, input) {
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    throw new HttpError(400, result.error.issues.map((issue) => issue.message).join(' '));
+  }
+  return result.data;
 }
 
 function positiveInteger(value, field, allowZero = false) {
@@ -55,10 +67,14 @@ module.exports = {
   HttpError,
   wrap,
   requireFields,
+  parseInput,
   positiveInteger,
   nonNegativeMoney,
   validDate,
   nullableId,
   requireAuth,
-  requireAdmin
+  requireAdmin,
+  requireStaff,
+  requireStaffMember,
+  requireCustomer
 };
