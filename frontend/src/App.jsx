@@ -18,6 +18,7 @@ import {
 
 const employeePages = {
   dashboard: { title: 'Dashboard', eyebrow: 'OVERVIEW', component: DashboardPage },
+  reports: { title: 'Reports', eyebrow: 'BUSINESS INSIGHTS', component: ReportsPage },
   inventory: { title: 'Inventory', eyebrow: 'OPERATIONS', component: InventoryPage },
   sales: { title: 'New sale', eyebrow: 'OPERATIONS', component: SalesPage },
   orders: { title: 'Orders', eyebrow: 'OPERATIONS', component: OrdersPage },
@@ -26,8 +27,7 @@ const employeePages = {
   categories: { title: 'Categories', eyebrow: 'MANAGE', component: CategoriesPage, adminOnly: true },
   suppliers: { title: 'Suppliers', eyebrow: 'MANAGE', component: SuppliersPage },
   customers: { title: 'Customers', eyebrow: 'MANAGE', component: CustomersPage },
-  reports: { title: 'Reports', eyebrow: 'INSIGHTS', component: ReportsPage },
-  users: { title: 'Users', eyebrow: 'ADMINISTRATION', component: UsersPage, adminOnly: true }
+  users: { title: 'Team & access', eyebrow: 'ADMINISTRATION', component: UsersPage, adminOnly: true }
 };
 
 const staffPages = Object.fromEntries(
@@ -42,6 +42,7 @@ const customerPages = {
 
 const employeeNavigation = [
   { page: 'dashboard', icon: '▦', label: 'Dashboard' },
+  { page: 'reports', icon: '▥', label: 'Reports' },
   { caption: 'OPERATIONS' },
   { page: 'inventory', icon: '▤', label: 'Inventory' },
   { page: 'sales', icon: '＋', label: 'New sale' },
@@ -52,8 +53,7 @@ const employeeNavigation = [
   { page: 'categories', icon: '◫', label: 'Categories', adminOnly: true },
   { page: 'suppliers', icon: '▱', label: 'Suppliers' },
   { page: 'customers', icon: '♙', label: 'Customers' },
-  { page: 'reports', icon: '▥', label: 'Reports' },
-  { page: 'users', icon: '♧', label: 'Users', adminOnly: true }
+  { page: 'users', icon: '♧', label: 'Team & access', adminOnly: true }
 ];
 
 const customerNavigation = [
@@ -63,6 +63,9 @@ const customerNavigation = [
 ];
 
 const staffNavigation = employeeNavigation.filter((item) => !item.adminOnly);
+const adminNavigation = employeeNavigation.map((item) => (
+  item.page === 'inventory' ? { ...item, label: 'Catalog & stock' } : item
+));
 
 function parseForm(schema, values) {
   const result = schema.safeParse(values);
@@ -95,7 +98,9 @@ function App() {
   const [page, setPage] = useState(() => readSession()?.user.role === 'Customer' ? 'shop' : 'dashboard');
   const customerMode = session?.user.role === 'Customer';
   const pages = customerMode ? customerPages : (session?.user.role === 'Staff' ? staffPages : employeePages);
-  const navigation = customerMode ? customerNavigation : (session?.user.role === 'Staff' ? staffNavigation : employeeNavigation);
+  const navigation = customerMode
+    ? customerNavigation
+    : (session?.user.role === 'Staff' ? staffNavigation : adminNavigation);
   const [toastMessage, setToastMessage] = useState(null);
   const [dialog, setDialog] = useState(null);
 
@@ -181,8 +186,12 @@ function App() {
 
   if (!session) return <LoginScreen onSignIn={signIn} onRegister={registerCustomer} />;
 
-  const currentPage = pages[page] || (customerMode ? customerPages.shop : employeePages.dashboard);
+  const selectedPage = pages[page] || (customerMode ? customerPages.shop : employeePages.dashboard);
+  const currentPage = session.user.role === 'Admin' && page === 'inventory'
+    ? { ...selectedPage, title: 'Catalog & stock' }
+    : selectedPage;
   const Page = currentPage.component;
+  const workspaceLabel = customerMode ? 'Customer workspace' : `${session.user.role} workspace`;
 
   return (
     <div className="app-shell">
@@ -226,7 +235,17 @@ function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <div><p className="eyebrow">{currentPage.eyebrow}</p><h1>{currentPage.title}</h1></div>
+          <div className="page-heading">
+            <p className="eyebrow">{currentPage.eyebrow}</p>
+            <h1>{currentPage.title}</h1>
+          </div>
+          <div className="topbar-actions">
+            <span className="workspace-badge">{workspaceLabel}</span>
+            <div className="topbar-user" aria-label={`${session.user.name}, ${session.user.role}`}>
+              <span className="avatar">{session.user.name.slice(0, 1).toUpperCase()}</span>
+              <span><strong>{session.user.name}</strong><small>{session.user.role}</small></span>
+            </div>
+          </div>
         </header>
         <section id="page-content" aria-live="polite">
           <Page

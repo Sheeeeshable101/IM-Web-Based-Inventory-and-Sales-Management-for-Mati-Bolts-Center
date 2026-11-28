@@ -88,3 +88,53 @@ input:focus, select:focus, textarea:focus { border-color: #8398aa; box-shadow: 0
 .password-field input { padding-right: 58px; }
 .password-toggle { position: absolute; top: 50%; right: 7px; padding: 5px 7px; transform: translateY(-50%); border: 0; border-radius: 5px; color: #315b77; background: transparent; font-size: 10px; font-weight: 700; }
 .password-toggle:hover { background: #edf1f4; }
+
+.dashboard-page { display: grid; gap: 18px; }
+.dashboard-welcome { display: flex; align-items: end; justify-content: space-between; gap: 18px; }
+.dashboard-welcome h2 { margin: 0; color: #183143; font-size: 19px; letter-spacing: -.025em; }
+.dashboard-welcome p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.dashboard-date { color: #758391; font-size: 10px; white-space: nowrap; }
+.metric-grid { gap: 13px; margin: 0; }
+.metric-card { min-height: 112px; padding: 16px 17px; border-color: #e9eef1; border-radius: 9px; box-shadow: 0 2px 6px rgba(27, 49, 64, .025); }
+.metric-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.metric-label { color: #6d7a85; font-size: 10px; }
+.metric-icon { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 7px; font-size: 13px; font-weight: 800; }
+.metric-icon.orange { color: #b76a2a; background: #fff0e3; }
+.metric-icon.blue { color: #376a85; background: #e7f2f7; }
+.metric-icon.green { color: #248364; background: #e5f4ed; }
+.metric-icon.red { color: #b64d4d; background: #fceaea; }
+.metric-value { margin-top: 10px; color: #192f40; font-size: 23px; }
+.metric-note { margin-top: 4px; font-size: 9px; }
+.dashboard-focus-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .85fr); gap: 15px; }
+.dashboard-page .panel { padding: 17px; border-color: #e9eef1; border-radius: 9px; box-shadow: 0 2px 6px rgba(27, 49, 64, .025); }
+.dashboard-page .panel-heading { align-items: center; margin-bottom: 12px; }
+.dashboard-page .panel-heading h2 { color: #213747; font-size: 13px; }
+.dashboard-page .panel-heading p { font-size: 10px; }
+.dashboard-page .panel-heading .section-kicker { margin: 0 0 5px; color: #a56a40; font-size: 8px; font-weight: 800; letter-spacing: .12em; }
+.dashboard-page .panel-heading .section-kicker + h2 { margin: 0; }
+.dashboard-page .panel-heading .section-kicker + h2 + p { margin-top: 5px; }
+.dashboard-page .panel-heading .button { min-height: 31px; font-size: 10px; }
+.priority-row { justify-content: flex-start; padding: 10px 0; }
+.priority-mark { display: grid; width: 27px; height: 27px; flex: 0 0 auto; place-items: center; border-radius: 7px; color: #a56a40; background: #fff2e8; font-size: 12px; font-weight: 800; }
+.priority-mark.urgent { color: #b64d4d; background: #fceaea; }
+.priority-product { min-width: 0; flex: 1; }
+.priority-product strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.priority-row .stock-number { font-size: 10px; }
+.priority-row .out-of-stock { color: var(--red); }
+.readiness-list { display: grid; gap: 1px; }
+.readiness-list > div { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #eef1f3; }
+.readiness-list > div:first-child { border-top: 0; }
+.readiness-list strong, .readiness-list small { display: block; }
+.readiness-list strong { color: #304654; font-size: 10px; }
+.readiness-list small { margin-top: 4px; color: var(--muted); font-size: 9px; }
+.readiness-indicator { display: grid; width: 23px; height: 23px; flex: 0 0 auto; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 800; }
+.readiness-indicator.ready { color: #21805d; background: #e5f4ed; }
+.readiness-indicator.attention { color: #ab681f; background: #fff2dd; }
+.quick-actions-panel .panel-heading { margin-bottom: 13px; }
+.quick-action-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.quick-action { display: flex; min-width: 0; align-items: center; gap: 9px; padding: 11px 10px; border: 1px solid #e8edf0; border-radius: 7px; color: #314957; background: #fff; text-align: left; font-size: 10px; font-weight: 650; transition: border-color .15s ease, background .15s ease; }
+.quick-action:hover { border-color: #bbccd3; background: #f8fbfc; }
+.quick-action-icon { display: grid; width: 25px; height: 25px; flex: 0 0 auto; place-items: center; border-radius: 6px; color: #386981; background: #eaf3f6; font-size: 12px; }
+.quick-action-arrow { margin-left: auto; color: #96a4ad; }
+.recent-orders-panel .table-panel { border: 0; box-shadow: none; }
+.recent-orders-panel th { background: #f7f9fa; }

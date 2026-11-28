@@ -174,7 +174,7 @@ function useRefresh() {
   return useState(0);
 }
 
-export function DashboardPage({ api, notify, setPage }) {
+export function DashboardPage({ api, notify, setPage, user }) {
   const { data, loading, retry } = useResource(
     async () => {
       const [summary, lowStock] = await Promise.all([
@@ -190,48 +190,118 @@ export function DashboardPage({ api, notify, setPage }) {
   if (loading) return <Loading />;
   if (!data) return <LoadFailure onRetry={retry} />;
   const { summary, lowStock } = data;
+  const hasProducts = Number(summary.inventory.product_count) > 0;
+  const hasStock = Number(summary.inventory.units_in_stock) > 0;
+  const quickActions = [
+    { page: 'reports', label: 'Open reports', icon: '▥' },
+    { page: 'suppliers', label: 'Manage suppliers', icon: '▱' },
+    { page: 'customers', label: 'View customers', icon: '♙' },
+    ...(user.role === 'Admin' ? [{ page: 'users', label: 'Team & access', icon: '♧' }] : [{ page: 'stock-in', label: 'Receive stock', icon: '↓' }])
+  ];
+
   return (
-    <>
-      <div className="metric-grid">
-        <article className="metric-card"><div className="metric-label">Sales today</div><div className="metric-value">{money(summary.today.sales_total)}</div><div className="metric-note">Completed orders today</div></article>
-        <article className="metric-card"><div className="metric-label">Orders today</div><div className="metric-value">{summary.today.order_count}</div><div className="metric-note">Completed sales</div></article>
-        <article className="metric-card"><div className="metric-label">Products</div><div className="metric-value">{summary.inventory.product_count}</div><div className="metric-note">{summary.inventory.units_in_stock} units in stock</div></article>
-        <article className="metric-card"><div className="metric-label">Low stock</div><div className="metric-value">{summary.low_stock_count}</div><div className="metric-note">At or below reorder level</div></article>
+    <div className="dashboard-page">
+      <div className="dashboard-welcome">
+        <div>
+          <h2>Good day, {user.name.split(' ')[0]}</h2>
+          <p>Here’s what’s happening at Mati Bolts Center today.</p>
+        </div>
+        <span className="dashboard-date">{new Date().toLocaleDateString('en-PH', { dateStyle: 'full' })}</span>
       </div>
-      <div className="dashboard-grid">
-        <section className="panel">
+      <div className="metric-grid">
+        <article className="metric-card">
+          <div className="metric-card-top"><span className="metric-label">Sales today</span><span className="metric-icon orange">₱</span></div>
+          <div className="metric-value">{money(summary.today.sales_total)}</div>
+          <div className="metric-note">{summary.today.order_count} completed {summary.today.order_count === 1 ? 'order' : 'orders'}</div>
+        </article>
+        <article className="metric-card">
+          <div className="metric-card-top"><span className="metric-label">Products</span><span className="metric-icon blue">▤</span></div>
+          <div className="metric-value">{summary.inventory.product_count}</div>
+          <div className="metric-note">In your product catalog</div>
+        </article>
+        <article className="metric-card">
+          <div className="metric-card-top"><span className="metric-label">Units in stock</span><span className="metric-icon green">▦</span></div>
+          <div className="metric-value">{summary.inventory.units_in_stock.toLocaleString('en-PH')}</div>
+          <div className="metric-note">Across all products</div>
+        </article>
+        <article className="metric-card">
+          <div className="metric-card-top"><span className="metric-label">Replenishment alerts</span><span className="metric-icon red">!</span></div>
+          <div className="metric-value">{summary.low_stock_count}</div>
+          <div className="metric-note">Products at or below reorder level</div>
+        </article>
+      </div>
+
+      <div className="dashboard-focus-grid">
+        <section className="panel dashboard-priorities">
           <div className="panel-heading">
-            <div><h2>Recent orders</h2><p>Your latest sales activity</p></div>
-            <button type="button" className="button secondary" onClick={() => setPage('orders')}>All orders</button>
+            <div><p className="section-kicker">INVENTORY HEALTH</p><h2>Replenishment priorities</h2><p>Products that may need restocking soon.</p></div>
+            <button type="button" className="button secondary" onClick={() => setPage('inventory')}>View inventory</button>
           </div>
-          <Table
-            headers={['Order', 'Customer', 'Date', 'Total', 'Status']}
-            rows={summary.recent_orders.map((order) => (
-              <tr key={order.id}>
-                <td><strong>#{order.id}</strong></td>
-                <td>{order.customer_name || 'Walk-in'}</td>
-                <td>{dateTime(order.created_at)}</td>
-                <td>{money(order.total_amount)}</td>
-                <td><Badge status={order.status} /></td>
-              </tr>
-            ))}
-            empty="No sales have been recorded yet."
-          />
-        </section>
-        <section className="panel">
-          <div className="panel-heading"><div><h2>Needs attention</h2><p>Products to consider restocking</p></div></div>
           <div className="stock-list">
-            {lowStock.slice(0, 7).map((product) => (
-              <div className="stock-row" key={product.id}>
-                <div><strong>{product.name}</strong><small>{product.sku} · Reorder at {product.reorder_level}</small></div>
-                <span className="stock-number">{product.stock_quantity} left</span>
-              </div>
-            ))}
+            {lowStock.slice(0, 5).map((product) => {
+              const isOutOfStock = Number(product.stock_quantity) === 0;
+              return (
+                <div className="stock-row priority-row" key={product.id}>
+                  <span className={`priority-mark${isOutOfStock ? ' urgent' : ''}`} aria-hidden="true">{isOutOfStock ? '!' : '↓'}</span>
+                  <div className="priority-product">
+                    <strong>{product.name}</strong>
+                    <small>{product.sku} · Reorder level {product.reorder_level}</small>
+                  </div>
+                  <span className={`stock-number${isOutOfStock ? ' out-of-stock' : ''}`}>{product.stock_quantity} left</span>
+                </div>
+              );
+            })}
             {!lowStock.length && <div className="empty-state">All products are above their reorder level.</div>}
           </div>
         </section>
+
+        <section className="panel business-readiness">
+          <div className="panel-heading">
+            <div><p className="section-kicker">AT A GLANCE</p><h2>Business data readiness</h2></div>
+          </div>
+          <div className="readiness-list">
+            <div><span className={`readiness-indicator${hasProducts ? ' ready' : ' attention'}`} aria-hidden="true">{hasProducts ? '✓' : '!'}</span><span><strong>Product catalog</strong><small>{hasProducts ? `${summary.inventory.product_count} products tracked` : 'No products added yet'}</small></span></div>
+            <div><span className={`readiness-indicator${hasStock ? ' ready' : ' attention'}`} aria-hidden="true">{hasStock ? '✓' : '!'}</span><span><strong>Inventory records</strong><small>{hasStock ? `${summary.inventory.units_in_stock.toLocaleString('en-PH')} units on hand` : 'No stock recorded yet'}</small></span></div>
+            <div><span className={`readiness-indicator${lowStock.length ? ' attention' : ' ready'}`} aria-hidden="true">{lowStock.length ? '!' : '✓'}</span><span><strong>Replenishment</strong><small>{lowStock.length ? `${lowStock.length} products need review` : 'No low-stock products'}</small></span></div>
+          </div>
+        </section>
       </div>
-    </>
+
+      <section className="panel quick-actions-panel">
+        <div className="panel-heading">
+          <div><p className="section-kicker">QUICK ACCESS</p><h2>Manage your business</h2><p>Jump to a common task or workspace.</p></div>
+        </div>
+        <div className="quick-action-grid">
+          {quickActions.map((action) => (
+            <button type="button" className="quick-action" key={action.page} onClick={() => setPage(action.page)}>
+              <span className="quick-action-icon" aria-hidden="true">{action.icon}</span>
+              <span>{action.label}</span>
+              <span className="quick-action-arrow" aria-hidden="true">↗</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel recent-orders-panel">
+        <div className="panel-heading">
+          <div><p className="section-kicker">LATEST ACTIVITY</p><h2>Recent orders</h2><p>Your latest sales activity.</p></div>
+          <button type="button" className="button secondary" onClick={() => setPage('orders')}>All orders</button>
+        </div>
+        <Table
+          headers={['Order', 'Customer', 'Date', 'Total', 'Status']}
+          rows={summary.recent_orders.map((order) => (
+            <tr key={order.id}>
+              <td><strong>#{order.id}</strong></td>
+              <td>{order.customer_name || 'Walk-in'}</td>
+              <td>{dateTime(order.created_at)}</td>
+              <td>{money(order.total_amount)}</td>
+              <td><Badge status={order.status} /></td>
+            </tr>
+          ))}
+          empty="No sales have been recorded yet."
+        />
+      </section>
+    </div>
   );
 }
 
