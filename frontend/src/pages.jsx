@@ -159,9 +159,11 @@ function Loading({ label = 'Loading…' }) {
 
 function LoadFailure({ onRetry }) {
   return (
-    <div className="empty-state" role="alert">
-      Could not load this page.
-      <button type="button" className="button secondary" onClick={onRetry}>Try again</button>
+    <div className="load-failure" role="alert">
+      <span className="load-failure-icon" aria-hidden="true">!</span>
+      <h2>We couldn’t load this information</h2>
+      <p>Check that the application server is running and your connection is available, then try again.</p>
+      <button type="button" className="button primary" onClick={onRetry}>Try again</button>
     </div>
   );
 }

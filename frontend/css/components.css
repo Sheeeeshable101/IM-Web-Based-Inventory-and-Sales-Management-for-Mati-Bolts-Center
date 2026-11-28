@@ -47,6 +47,11 @@ td strong { color: #1d3042; font-weight: 700; }
 .badge.pending { color: #9b6811; background: #fff4d8; }
 .badge.cancelled, .badge.inactive { color: #ad4242; background: #fdecec; }
 .empty-state { padding: 38px 20px; color: #8794a2; text-align: center; font-size: 12px; }
+.load-failure { display: grid; min-height: 250px; align-content: center; justify-items: center; gap: 12px; padding: 36px 24px; border: 1px solid #e7ecef; border-radius: 12px; background: #fff; text-align: center; box-shadow: 0 4px 18px rgba(28, 48, 65, .04); }
+.load-failure-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 50%; color: #9c5b27; background: #fff1e5; font-size: 20px; font-weight: 800; }
+.load-failure h2 { margin: 0; color: #243b4c; font-size: 16px; }
+.load-failure p { max-width: 380px; margin: 0; color: #758394; font-size: 12px; line-height: 1.6; }
+.load-failure .button { margin-top: 4px; }
 
 .toolbar input, input, select, textarea { width: 100%; padding: 10px 11px; border: 1px solid #dfe5eb; border-radius: 7px; outline: none; color: #263747; background: #fff; font-size: 12px; }
 input:focus, select:focus, textarea:focus { border-color: #8398aa; box-shadow: 0 0 0 3px rgba(36, 76, 105, .08); }
