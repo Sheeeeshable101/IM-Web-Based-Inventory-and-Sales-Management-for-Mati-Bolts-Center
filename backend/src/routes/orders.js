@@ -50,14 +50,14 @@ router.get('/orders', wrap(async (req, res) => {
   const [users, customers, items] = await Promise.all([
     userIds.length ? db.allRows(() => db.client.from('user').select('id:user_id, name:full_name').in('user_id', userIds)) : [],
     customerIds.length ? db.allRows(() => db.client.from('customer').select('id:customer_id, name:customer_name').in('customer_id', customerIds)) : [],
-    orderIds.length ? db.allRows(() => db.client.from('order_item').select('sales_order_id:order_id').in('order_id', orderIds)) : []
+    orderIds.length ? db.allRows(() => db.client.from('order_item').select('sales_order_id:order_id, quantity').in('order_id', orderIds)) : []
   ]);
   const userNames = new Map(users.map((user) => [String(user.id), user.name]));
   const customerNames = new Map(customers.map((customer) => [String(customer.id), customer.name]));
   const itemCounts = new Map();
   for (const item of items) {
     const key = String(item.sales_order_id);
-    itemCounts.set(key, (itemCounts.get(key) || 0) + 1);
+    itemCounts.set(key, (itemCounts.get(key) || 0) + Number(item.quantity));
   }
   res.json(orders.map((order) => {
     const summary = {

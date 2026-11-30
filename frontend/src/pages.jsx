@@ -61,10 +61,10 @@ function dateTime(value) {
   });
 }
 
-function Table({ headers, rows, empty = 'No records found.' }) {
+function Table({ headers, rows, empty = 'No records found.', className = '' }) {
   if (!rows.length) return <div className="empty-state">{empty}</div>;
   return (
-    <div className="table-panel">
+    <div className={`table-panel${className ? ` ${className}` : ''}`}>
       <div className="table-wrap">
         <table>
           <thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}</tr></thead>
@@ -113,9 +113,9 @@ function ProductPicker({ api, notify, value, onChange, availableOnly = false }) 
       <div className="toolbar product-picker">
         <input
           type="search"
-          placeholder="Search products by name or Stock Keeping Unit"
+          placeholder="Search products by name or code"
           value={query}
-          aria-label="Search products"
+          aria-label="Search products by name or Stock Keeping Unit"
           onChange={(event) => { setQuery(event.target.value); setPage(1); }}
         />
         <select
@@ -168,8 +168,8 @@ function LoadFailure({ onRetry }) {
   );
 }
 
-function PageAction({ children }) {
-  return <div className="toolbar">{children}</div>;
+function PageAction({ children, className = '' }) {
+  return <div className={`toolbar${className ? ` ${className}` : ''}`}>{children}</div>;
 }
 
 function useRefresh() {
@@ -379,21 +379,22 @@ export function InventoryPage({ api, user, notify, openForm }) {
   return (
     <>
       <PageAction><button type="button" className="button primary" onClick={() => openProductForm()}>＋ Add product</button></PageAction>
-      <div className="toolbar">
-        <input type="search" placeholder="Search Stock Keeping Unit, product, or category" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
+      <div className="toolbar sale-item-controls">
+        <input type="search" aria-label="Search by Stock Keeping Unit, product, or category" placeholder="Search products or categories" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
         <select aria-label="Filter by category" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setPage(1); }}>
           <option value="">All categories</option>
           {data.categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}
         </select>
-        <label className="inline-check"><input type="checkbox" checked={lowOnly} onChange={(event) => { setLowOnly(event.target.checked); setPage(1); }} /> Low stock only</label>
+        <label className="inline-check"><input type="checkbox" checked={lowOnly} onChange={(event) => { setLowOnly(event.target.checked); setPage(1); }} /><span>Low stock only</span></label>
       </div>
       <Table
+        className="inventory-table"
         headers={['Stock Keeping Unit', 'Product', 'Category', 'Size / material / thread / grade', 'Price', 'In stock', 'Actions']}
         rows={data.products.map((product) => (
           <tr key={product.id}>
-            <td><strong>{product.sku}</strong></td>
+            <td><strong>{product.sku || '—'}</strong></td>
             <td>{product.name}</td>
-            <td>{product.category_name}</td>
+            <td>{product.category_name || '—'}</td>
             <td>{[product.size, product.material, product.thread_type, product.grade_type].filter(Boolean).join(' · ') || '—'}</td>
             <td>{money(product.price)}</td>
             <td>{Number(product.stock_quantity) <= Number(product.reorder_level) ? <span className="stock-number">{product.stock_quantity}</span> : product.stock_quantity}</td>
@@ -572,7 +573,13 @@ export function OrdersPage({ api, user, notify, openInfo }) {
         <div><strong>Payment method:</strong> {order.payment_method || 'Not specified'}</div>
         <div><strong>Status:</strong> <Badge status={order.status} /></div>
         <div><strong>Items:</strong></div>
-        {order.items.map((item, index) => <div key={`${item.sku}-${index}`}>{item.quantity} × {item.name} ({item.sku}) — {money(item.line_total)}</div>)}
+        {order.items.map((item, index) => (
+          <div key={`${item.product_id}-${index}`}>
+            {item.quantity} × {item.name || 'Product'}
+            {item.sku?.trim() ? ` (${item.sku.trim()})` : ''}
+            {' — '}{money(item.line_total)}
+          </div>
+        ))}
         <div><strong>Total: {money(order.total_amount)}</strong></div>
       </>);
     } catch (error) {
@@ -585,6 +592,7 @@ export function OrdersPage({ api, user, notify, openInfo }) {
   const isCustomer = user.role === 'Customer';
   return (
     <Table
+      className={isCustomer ? 'customer-orders-table' : 'orders-table'}
       headers={isCustomer
         ? ['Order', 'Items', 'Date', 'Total', 'Status', 'Actions']
         : ['Order', 'Customer', 'Staff', 'Items', 'Date', 'Total', 'Status', 'Actions']}
@@ -887,6 +895,19 @@ export function CustomerProfilePage({ api, notify, onProfileNameChange }) {
   );
 }
 
+export function AboutUsPage() {
+  return (
+    <section className="panel about-us-page">
+      <div className="panel-heading">
+        <div>
+          <h2>About Us</h2>
+          <p>About Mati Bolts Center details will be added here.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function StockInPage({ api, notify, openForm }) {
   const [refresh, setRefresh] = useRefresh();
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -924,7 +945,7 @@ export function StockInPage({ api, notify, openForm }) {
   return (
     <>
       <ProductPicker api={api} notify={notify} value={selectedProduct} onChange={setSelectedProduct} />
-      <PageAction><button type="button" className="button primary" onClick={addStockIn}>＋ Record stock-in</button></PageAction>
+      <PageAction className="stock-in-actions"><button type="button" className="button primary" onClick={addStockIn}>＋ Record stock-in</button></PageAction>
       <Table
         headers={['Date', 'Product', 'Supplier', 'Quantity', 'Cost / unit', 'Recorded by', 'Notes']}
         rows={data.rows.map((row) => (

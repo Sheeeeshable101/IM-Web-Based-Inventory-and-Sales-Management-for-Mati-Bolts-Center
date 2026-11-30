@@ -73,6 +73,7 @@ The inventory, customer catalog, sales product picker, and stock-in product pick
 - Admin accounts have full access, including user and category administration.
 - Staff accounts can handle daily operations and reports, but cannot administer users/categories or delete records.
 - Customers can sign up immediately, browse available products, place orders, view only their own order history, and update their contact profile.
+- Customer navigation includes a simple About Us page with placeholder copy for the store’s details.
 - Role-protected sign-in, customer registration, and administrator account management
 - Product, category, supplier, and customer records
 - Product specifications (size, material, thread, and grade), supplier contact person, customer address, and sales payment method
@@ -91,6 +92,6 @@ The database defines the requested functions `fn_stock_status`, `fn_order_total`
 
 - `frontend/src/main.jsx` mounts the React application.
 - `frontend/src/App.jsx` contains sign-in, navigation, shared dialogs, and API access.
-- `frontend/src/pages.jsx` contains the dashboard, inventory, sales, orders, stock-in, contacts, reports, and user-management pages.
+- `frontend/src/pages.jsx` contains the dashboard, inventory, sales, orders, stock-in, contacts, reports, user-management, and customer About Us pages.
 - `frontend/vite.config.js` configures the development server and API proxy.
 - `frontend/css/` separates base styles, layout, components, and responsive rules.

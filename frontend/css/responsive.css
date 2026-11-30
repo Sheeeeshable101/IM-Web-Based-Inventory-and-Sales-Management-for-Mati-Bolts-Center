@@ -27,6 +27,7 @@
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .full { grid-column: auto; }
   .profile-form { grid-template-columns: 1fr; }
+  .inventory-table table { min-width: 760px; }
 }
 
 @media (max-width: 420px) {
