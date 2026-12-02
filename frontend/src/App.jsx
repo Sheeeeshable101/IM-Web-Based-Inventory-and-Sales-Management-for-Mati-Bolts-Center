@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { customerRegistrationInputSchema, loginInputSchema } from '../../shared/schemas.js';
 import {
-  AboutUsPage,
   AttendancePage,
   CategoriesPage,
   CustomerProfilePage,
@@ -38,8 +37,7 @@ const staffPages = Object.fromEntries(
 const customerPages = {
   shop: { title: 'Shop', eyebrow: 'CUSTOMER', component: CustomerShopPage },
   orders: { title: 'My orders', eyebrow: 'CUSTOMER', component: OrdersPage },
-  profile: { title: 'My profile', eyebrow: 'ACCOUNT', component: CustomerProfilePage },
-  about: { title: 'About Us', eyebrow: 'CUSTOMER', component: AboutUsPage }
+  profile: { title: 'My profile', eyebrow: 'ACCOUNT', component: CustomerProfilePage }
 };
 
 const employeeNavigation = [
@@ -61,8 +59,7 @@ const employeeNavigation = [
 const customerNavigation = [
   { page: 'shop', icon: '▦', label: 'Shop' },
   { page: 'orders', icon: '≡', label: 'My orders' },
-  { page: 'profile', icon: '♙', label: 'My profile' },
-  { page: 'about', icon: 'ⓘ', label: 'About Us' }
+  { page: 'profile', icon: '♙', label: 'My profile' }
 ];
 
 const staffNavigation = employeeNavigation.filter((item) => !item.adminOnly);

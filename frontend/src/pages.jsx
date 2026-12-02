@@ -895,19 +895,6 @@ export function CustomerProfilePage({ api, notify, onProfileNameChange }) {
   );
 }
 
-export function AboutUsPage() {
-  return (
-    <section className="panel about-us-page">
-      <div className="panel-heading">
-        <div>
-          <h2>About Us</h2>
-          <p>About Mati Bolts Center details will be added here.</p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function StockInPage({ api, notify, openForm }) {
   const [refresh, setRefresh] = useRefresh();
   const [selectedProduct, setSelectedProduct] = useState(null);

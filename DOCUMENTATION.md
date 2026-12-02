@@ -8,7 +8,7 @@ The application supports three account roles:
 
 - **Admin** — manages staff accounts and has access to business administration pages.
 - **Staff** — handles daily inventory, sales, supplier, customer, order, and attendance work.
-- **Customer** — browses available products, places orders, views their own orders, manages their profile, and can view the About Us placeholder.
+- **Customer** — browses available products, places orders, views their own orders, and manages their profile.
 
 Suppliers are business records, not user accounts. The application does not currently have a supplier login or supplier portal.
 
@@ -121,7 +121,6 @@ Customer navigation includes:
 - **Shop** — searches the available product catalog and submits an order to the store.
 - **My orders** — views only the signed-in Customer’s orders and details.
 - **My profile** — edits contact details.
-- **About Us** — a simple placeholder page. Add the store’s final About Us content in `frontend/src/pages.jsx` when it is ready.
 
 The customer workspace badge displays **Customer**. Customers cannot access staff or Admin pages.
 
@@ -382,7 +381,6 @@ The health endpoint is `GET http://localhost:3000/api/health`. A successful resp
 
 ## 13. Current scope notes
 
-- The About Us page is a placeholder for future store information.
 - Suppliers are managed by Staff and Admin as records; they do not have sign-in accounts.
 - Categories can be listed and added in the current UI. Category editing and deletion are not currently exposed there.
 - Customer self-registration always creates a Customer account.
