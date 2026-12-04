@@ -35,7 +35,7 @@ async function verifyAttendancePin(staffId, pin) {
     .maybeSingle());
   if (!record) throw new HttpError(409, 'Set an attendance PIN before clocking in or out.');
   if (!(await bcrypt.compare(pin, record.pin_hash))) {
-    throw new HttpError(401, 'Incorrect attendance PIN.');
+    throw new HttpError(403, 'Incorrect attendance PIN.');
   }
   return record;
 }
@@ -93,7 +93,7 @@ router.put('/attendance/pin', requireStaffMember, pinRateLimit, wrap(async (req,
   if (existing) {
     requirePin(req.body.current_pin, 'current_pin');
     if (!(await bcrypt.compare(req.body.current_pin, existing.pin_hash))) {
-      throw new HttpError(401, 'Current attendance PIN is incorrect.');
+      throw new HttpError(403, 'Current attendance PIN is incorrect.');
     }
   }
 

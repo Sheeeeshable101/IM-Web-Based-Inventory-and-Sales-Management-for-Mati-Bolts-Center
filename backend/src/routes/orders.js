@@ -33,16 +33,23 @@ router.post('/orders', wrap(async (req, res) => {
 }));
 
 router.get('/orders', wrap(async (req, res) => {
+  const page = req.query.page === undefined ? 1 : positiveInteger(req.query.page, 'page');
+  const pageSize = req.query.page_size === undefined ? 25 : positiveInteger(req.query.page_size, 'page_size');
+  if (page > 100000 || pageSize > 100) {
+    throw new HttpError(400, 'page must be at most 100000 and page_size must be at most 100.');
+  }
   let ordersQuery = db.client
     .from('sales_order')
-    .select('id:order_id, total_amount, status, created_at:order_date, payment_method, user_id, customer_id')
+    .select('id:order_id, total_amount, status, created_at:order_date, payment_method, user_id, customer_id', { count: 'exact' })
     .order('order_date', { ascending: false })
-    .limit(200);
+    .order('order_id', { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
   if (req.user.role === 'Customer') {
     if (!req.user.customer_id) throw new HttpError(403, 'Customer profile is not linked to this account.');
     ordersQuery = ordersQuery.eq('customer_id', req.user.customer_id);
   }
-  const orders = await db.execute(ordersQuery);
+  const { data: orders, error, count } = await ordersQuery;
+  if (error) throw error;
   const orderIds = orders.map((order) => order.id);
   const employeeView = req.user.role !== 'Customer';
   const userIds = employeeView ? [...new Set(orders.map((order) => order.user_id))] : [];
@@ -59,20 +66,25 @@ router.get('/orders', wrap(async (req, res) => {
     const key = String(item.sales_order_id);
     itemCounts.set(key, (itemCounts.get(key) || 0) + Number(item.quantity));
   }
-  res.json(orders.map((order) => {
-    const summary = {
-      id: order.id,
-      total_amount: order.total_amount,
-      status: order.status,
-      created_at: order.created_at,
-      item_count: itemCounts.get(String(order.id)) || 0
-    };
-    if (req.user.role !== 'Customer') {
-      summary.staff_name = userNames.get(String(order.user_id));
-      summary.customer_name = customerNames.get(String(order.customer_id)) || null;
-    }
-    return summary;
-  }));
+  res.json({
+    items: orders.map((order) => {
+      const summary = {
+        id: order.id,
+        total_amount: order.total_amount,
+        status: order.status,
+        created_at: order.created_at,
+        item_count: itemCounts.get(String(order.id)) || 0
+      };
+      if (req.user.role !== 'Customer') {
+        summary.staff_name = userNames.get(String(order.user_id));
+        summary.customer_name = customerNames.get(String(order.customer_id)) || null;
+      }
+      return summary;
+    }),
+    page,
+    page_size: pageSize,
+    total: count || 0
+  });
 }));
 
 router.get('/orders/:id', wrap(async (req, res) => {

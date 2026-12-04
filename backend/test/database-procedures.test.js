@@ -5,6 +5,8 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..', '..');
 const sql = fs.readFileSync(path.join(root, 'database', 'data-api-functions.sql'), 'utf8');
+const schema = fs.readFileSync(path.join(root, 'database', 'schema.sql'), 'utf8');
+const activityMigration = fs.readFileSync(path.join(root, 'database', 'add-activity-log.sql'), 'utf8');
 
 const routes = [
   {
@@ -46,4 +48,13 @@ test('assignment sample data does not insert user accounts', () => {
   assert.match(sampleData, /Sample Customer 10/);
   assert.match(sampleData, /SAMPLE-BOLT-002/);
   assert.match(sampleData, /COUNT\(\*\) >= 10/);
+});
+
+test('activity audit storage is indexed and restricted to the backend service role', () => {
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS public\.activity_log/);
+  assert.match(schema, /ALTER TABLE public\.activity_log ENABLE ROW LEVEL SECURITY/);
+  assert.match(schema, /REVOKE ALL ON TABLE[\s\S]*public\.activity_log[\s\S]*FROM PUBLIC, anon, authenticated/);
+  assert.match(schema, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE[\s\S]*public\.activity_log[\s\S]*TO service_role/);
+  assert.match(activityMigration, /GRANT USAGE, SELECT ON SEQUENCE public\.activity_log_activity_id_seq TO service_role/);
+  assert.doesNotMatch(activityMigration, /request_body|password|pin_hash/i);
 });

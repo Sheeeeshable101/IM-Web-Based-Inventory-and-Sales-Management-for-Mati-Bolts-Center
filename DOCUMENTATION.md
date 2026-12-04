@@ -97,6 +97,7 @@ Admin navigation includes:
 9. **Suppliers** — views, adds, and edits supplier records; deletion is Admin-only.
 10. **Customers** — views, adds, and edits customer records; deletion is Admin-only.
 11. **Team & access** — creates, updates, and removes user accounts, subject to database relationships.
+12. **Activity log** — lets Admins review authenticated API access, response statuses, and the account responsible. Request bodies and credentials are not stored.
 
 ### Staff pages
 
@@ -151,8 +152,9 @@ All API paths below are prefixed with `/api`.
 | Customers | `GET /customers`, `POST /customers`, `PUT /customers/:id`, `DELETE /customers/:id` |
 | Orders | `GET /orders`, `GET /orders/:id`, `POST /orders`, `PATCH /orders/:id/status` |
 | Stock-in | `GET /stock-in`, `POST /stock-in` |
-| Reports | `GET /reports/dashboard`, `GET /reports/low-stock`, `GET /reports/sales` |
+| Reports | `GET /reports/dashboard`, `GET /reports/low-stock`, `GET /reports/sales`, `GET /reports/orders` |
 | Users | `GET /users`, `POST /users`, `PUT /users/:id`, `DELETE /users/:id` |
+| Activity | `GET /activity` (Admin only) |
 | Attendance | `GET /attendance`, `PUT /attendance/pin`, `POST /attendance/clock-in`, `POST /attendance/clock-out` |
 | Customer profile | `GET /customer/profile`, `PUT /customer/profile` |
 
@@ -176,8 +178,15 @@ Additional tables support:
 - `product_price_history` — records old and new prices and change metadata.
 - `staff_attendance_pin` — stores staff PIN hashes.
 - `staff_attendance` — stores time-in and time-out records.
+- `activity_log` — stores authenticated account, API route template, method, response status, and timestamp. It intentionally excludes request bodies, passwords, PINs, and IP addresses.
 
 The low-stock view is `v_low_stock`. Relationships and deletion rules are defined in `database/schema.sql`.
+
+Order history and the Admin activity log use server-side pagination. The application has a `/api/health` readiness check and `backend/scripts/check-performance.js` measures the main API workflows against the PDF's 3-second target. Run `npm run check:performance` from `backend/` with `API_BASE_URL` and an Admin/Staff `API_TOKEN` set in the local environment; results depend on the deployed host, database, network, and dataset.
+
+Backups and uptime cannot be guaranteed by application code alone. Configure scheduled backups or point-in-time recovery according to the Supabase project's plan, keep a separate export, periodically rehearse a restore, and configure an external monitor to poll `/api/health`. Record actual latency, availability, and restore-test evidence for the environment being assessed.
+
+For an existing database, apply `database/add-activity-log.sql` in Supabase SQL Editor before deploying the updated backend. New database installations also receive this table from `database/schema.sql`.
 
 ### Database routines
 
@@ -269,7 +278,7 @@ Keep assignment deliverables and any completed report or presentation in your ow
 
 ## 8. Search, validation, and performance
 
-- Product lists use server-side pagination, normally 25 products per page.
+- Product and order lists use server-side pagination, normally 25 records per page.
 - Search input is debounced by 300 milliseconds.
 - Product search uses a PostgreSQL trigram index.
 - Zod schemas are shared between the browser and backend for matching validation.

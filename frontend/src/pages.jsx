@@ -76,13 +76,13 @@ function Table({ headers, rows, empty = 'No records found.', className = '' }) {
   );
 }
 
-function Pagination({ page, total, onPageChange }) {
+function Pagination({ page, total, onPageChange, label = 'Pages' }) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
 
   return (
-    <div className="pagination" aria-label="Product pages">
+    <div className="pagination" aria-label={label}>
       <span>Showing {start}–{end} of {total}</span>
       <div>
         <button type="button" className="button secondary" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Previous</button>
@@ -145,7 +145,7 @@ function ProductPicker({ api, notify, value, onChange, availableOnly = false }) 
       </div>
       {loading && <Loading label="Loading products…" />}
       {!loading && !data && <LoadFailure onRetry={retry} />}
-      {data && <Pagination page={data.page} total={data.total} onPageChange={setPage} />}
+      {data && <Pagination page={data.page} total={data.total} onPageChange={setPage} label="Product pages" />}
     </>
   );
 }
@@ -552,7 +552,12 @@ export function SalesPage({ api, notify, setPage }) {
 
 export function OrdersPage({ api, user, notify, openInfo }) {
   const [refresh, setRefresh] = useRefresh();
-  const { data: orders, loading, retry } = useResource(() => api('/orders'), [api, refresh], notify);
+  const [page, setPage] = useState(1);
+  const { data, loading, retry } = useResource(
+    () => api(`/orders?page=${page}&page_size=${pageSize}`),
+    [api, refresh, page],
+    notify
+  );
 
   async function updateStatus(order, status) {
     try {
@@ -569,7 +574,7 @@ export function OrdersPage({ api, user, notify, openInfo }) {
       const order = await api(`/orders/${orderId}`);
       openInfo(`Order #${order.id}`, <>
         {user.role !== 'Customer' && <div><strong>Customer:</strong> {order.customer_name || 'Walk-in'}</div>}
-        {user.role !== 'Customer' && <div><strong>Staff:</strong> {order.staff_name}</div>}
+        {user.role !== 'Customer' && <div><strong>Created by:</strong> {order.staff_name}</div>}
         <div><strong>Date:</strong> {dateTime(order.created_at)}</div>
         <div><strong>Payment method:</strong> {order.payment_method || 'Not specified'}</div>
         <div><strong>Status:</strong> <Badge status={order.status} /></div>
@@ -615,34 +620,70 @@ export function OrdersPage({ api, user, notify, openInfo }) {
   }
 
   if (loading) return <Loading />;
-  if (!orders) return <LoadFailure onRetry={retry} />;
+  if (!data) return <LoadFailure onRetry={retry} />;
+  const orders = data.items;
   const isCustomer = user.role === 'Customer';
   return (
-    <Table
-      className={isCustomer ? 'customer-orders-table' : 'orders-table'}
-      headers={isCustomer
-        ? ['Order', 'Items', 'Date', 'Total', 'Status', 'Actions']
-        : ['Order', 'Customer', 'Staff', 'Items', 'Date', 'Total', 'Status', 'Actions']}
-      rows={orders.map((order) => (
-        <tr key={order.id}>
-          <td><strong>#{order.id}</strong></td>
-          {!isCustomer && <td>{order.customer_name || 'Walk-in'}</td>}
-          {!isCustomer && <td>{order.staff_name}</td>}
-          <td>{order.item_count}</td>
-          <td>{dateTime(order.created_at)}</td>
-          <td>{money(order.total_amount)}</td>
-          <td><Badge status={order.status} /></td>
-          <td><div className="table-actions">
-            <button type="button" className="button secondary" onClick={() => showDetails(order.id)}>Details</button>
-            {!isCustomer && order.status === 'Pending' && <button type="button" className="button secondary" onClick={() => updateStatus(order, 'Completed')}>Complete</button>}
-            {!isCustomer && order.status !== 'Cancelled' && <button type="button" className="button danger" onClick={() => {
-              if (confirm(`Cancel order #${order.id}? Its items will be returned to stock.`)) updateStatus(order, 'Cancelled');
-            }}>Cancel</button>}
-          </div></td>
-        </tr>
-      ))}
-      empty="No orders recorded yet."
-    />
+    <>
+      <Table
+        className={isCustomer ? 'customer-orders-table' : 'orders-table'}
+        headers={isCustomer
+          ? ['Order', 'Items', 'Date', 'Total', 'Status', 'Actions']
+          : ['Order', 'Customer', 'Created by', 'Items', 'Date', 'Total', 'Status', 'Actions']}
+        rows={orders.map((order) => (
+          <tr key={order.id}>
+            <td><strong>#{order.id}</strong></td>
+            {!isCustomer && <td>{order.customer_name || 'Walk-in'}</td>}
+            {!isCustomer && <td>{order.staff_name}</td>}
+            <td>{order.item_count}</td>
+            <td>{dateTime(order.created_at)}</td>
+            <td>{money(order.total_amount)}</td>
+            <td><Badge status={order.status} /></td>
+            <td><div className="table-actions">
+              <button type="button" className="button secondary" onClick={() => showDetails(order.id)}>Details</button>
+              {!isCustomer && order.status === 'Pending' && <button type="button" className="button secondary" onClick={() => updateStatus(order, 'Completed')}>Complete</button>}
+              {!isCustomer && order.status !== 'Cancelled' && <button type="button" className="button danger" onClick={() => {
+                if (confirm(`Cancel order #${order.id}? Its items will be returned to stock.`)) updateStatus(order, 'Cancelled');
+              }}>Cancel</button>}
+            </div></td>
+          </tr>
+        ))}
+        empty="No orders recorded yet."
+      />
+      <Pagination page={data.page} total={data.total} onPageChange={setPage} label="Order pages" />
+    </>
+  );
+}
+
+export function ActivityPage({ api, notify }) {
+  const [page, setPage] = useState(1);
+  const { data, loading, retry } = useResource(
+    () => api(`/activity?page=${page}`),
+    [api, page],
+    notify
+  );
+
+  if (loading) return <Loading />;
+  if (!data) return <LoadFailure onRetry={retry} />;
+
+  return (
+    <>
+      <p className="muted">Authenticated API access and response outcomes. Request bodies and passwords are never recorded.</p>
+      <Table
+        headers={['Time', 'User', 'Action', 'Route', 'Result']}
+        rows={data.items.map((entry) => (
+          <tr key={entry.activity_id}>
+            <td>{dateTime(entry.created_at)}</td>
+            <td>{entry.actor_name}</td>
+            <td>{entry.method}</td>
+            <td>{entry.route}</td>
+            <td>{entry.status_code}</td>
+          </tr>
+        ))}
+        empty="No activity has been recorded."
+      />
+      <Pagination page={data.page} total={data.total} onPageChange={setPage} label="Activity pages" />
+    </>
   );
 }
 
@@ -1161,9 +1202,10 @@ export function ReportsPage({ api, notify }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [report, setReport] = useState(null);
+  const [ordersReport, setOrdersReport] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
 
-  async function runReport(event) {
+  async function runReport(event, orderPage = 1) {
     event?.preventDefault();
     if (from && to && from > to) {
       notify('The start date must be on or before the end date.', true);
@@ -1174,8 +1216,15 @@ export function ReportsPage({ api, notify }) {
     if (to) params.set('to', to);
     setReportLoading(true);
     try {
-      const result = await api(`/reports/sales?${params}`);
-      setReport(result);
+      const ordersParams = new URLSearchParams(params);
+      ordersParams.set('page', String(orderPage));
+      ordersParams.set('page_size', String(pageSize));
+      const [salesResult, ordersResult] = await Promise.all([
+        api(`/reports/sales?${params}`),
+        api(`/reports/orders?${ordersParams}`)
+      ]);
+      setReport(salesResult);
+      setOrdersReport(ordersResult);
     } catch (error) {
       notify(error.message, true);
     } finally {
@@ -1204,6 +1253,19 @@ export function ReportsPage({ api, notify }) {
               ['Product', 'Units sold', 'Sales'],
               report.top_sellers.map((product) => [product.name, product.quantity_sold, product.sales_total])
             )}>Export best sellers</button>
+            <button type="button" className="button secondary" onClick={() => downloadCsv(
+              `orders-page-${ordersReport.page}${from ? `-${from}` : ''}${to ? `-to-${to}` : ''}.csv`,
+              ['Order', 'Date', 'Customer', 'Created by', 'Status', 'Payment method', 'Total'],
+              ordersReport.items.map((order) => [
+                order.id,
+                order.created_at,
+                order.customer_name,
+                order.staff_name,
+                order.status,
+                order.payment_method || '',
+                order.total_amount
+              ])
+            )} disabled={!ordersReport || reportLoading}>Export orders page</button>
           </div>
         </div>
         <p className="print-report-range">
@@ -1228,6 +1290,32 @@ export function ReportsPage({ api, notify }) {
               empty="No products sold in this date range."
             />
           </div>
+        )}
+        {ordersReport && (
+          <>
+            <h3>Orders</h3>
+            <Table
+              headers={['Order', 'Date', 'Customer', 'Created by', 'Status', 'Payment', 'Total']}
+              rows={ordersReport.items.map((order) => (
+                <tr key={order.id}>
+                  <td>#{order.id}</td>
+                  <td>{dateTime(order.created_at)}</td>
+                  <td>{order.customer_name}</td>
+                  <td>{order.staff_name}</td>
+                  <td><Badge status={order.status} /></td>
+                  <td>{order.payment_method || '—'}</td>
+                  <td>{money(order.total_amount)}</td>
+                </tr>
+              ))}
+              empty="No orders in this date range."
+            />
+            <Pagination
+              page={ordersReport.page}
+              total={ordersReport.total}
+              onPageChange={(nextPage) => runReport(undefined, nextPage)}
+              label="Report order pages"
+            />
+          </>
         )}
       </section>
       <section className="panel">

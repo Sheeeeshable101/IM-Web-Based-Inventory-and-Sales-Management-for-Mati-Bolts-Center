@@ -58,17 +58,21 @@ An inventory and sales management system with role-specific admin, staff, and cu
 
 To check the backend JavaScript after setup, run `npm run check` from `backend/`. Run `npm test` there to verify role authorization, and `npm --prefix shared test` from the repository root to verify shared validation. To rebuild the frontend later, run `npm run build:frontend` from `backend/`.
 
+The Admin **Activity log** records authenticated API route, user, method, and response status without request bodies or credentials. For an existing Supabase project, run `database/add-activity-log.sql` in the SQL Editor before deploying the updated app. To measure the PDF's 3-second target against a running deployment, set `API_BASE_URL` and `API_TOKEN` in the local shell and run `npm run check:performance` from `backend/`; it checks five requests per endpoint and fails if any exceeds 3 seconds.
+
+Availability and recoverability require hosting configuration: configure a recurring Supabase backup/PITR option supported by your plan, store exports separately from the project, and rehearse a restore before relying on it. Configure an uptime monitor to poll `/api/health` and alert on failures. These are deployment controls, not settings this repository can activate.
+
 For frontend development with Vite, start the backend with `npm start` in `backend/`, then run `npm install` and `npm run dev` in `frontend/`. The Vite server proxies `/api` requests to the backend.
 
 The initial admin credentials are the values in `.env`; keep `.env` private and change the initial password after the first sign-in. Do not deploy with the example secret.
 
 ## Database model
 
-The core normalized model uses these eight tables and data-dictionary fields: `category` (`category_id`, `category_name`, `description`), `product` (`product_id`, `product_name`, `size_spec`, `material`, `thread_type`, `grade_type`, `unit_price`, `stock_qty`, `reorder_level`, `category_id`, `supplier_id`), `supplier` (`supplier_id`, `supplier_name`, `contact_person`, `phone`, `email`, `address`), `customer` (`customer_id`, `customer_name`, `phone`, `address`), `user` (`user_id`, `full_name`, `username`, `password_hash`, `role`), `sales_order` (`order_id`, `order_date`, `total_amount`, `payment_method`, `customer_id`, `user_id`), `order_item` (`item_id`, `order_id`, `product_id`, `quantity`, `unit_price`, `subtotal`), and `stock_in` (`stock_in_id`, `product_id`, `supplier_id`, `user_id`, `quantity_added`, `date_received`, `cost_per_unit`). App-required fields such as SKU, customer email, account status, notes, and timestamps are retained as additional columns. Price changes are retained in `product_price_history`; staff attendance extends the model with `staff_attendance_pin` and `staff_attendance`.
+The core normalized model uses these eight tables and data-dictionary fields: `category` (`category_id`, `category_name`, `description`), `product` (`product_id`, `product_name`, `size_spec`, `material`, `thread_type`, `grade_type`, `unit_price`, `stock_qty`, `reorder_level`, `category_id`, `supplier_id`), `supplier` (`supplier_id`, `supplier_name`, `contact_person`, `phone`, `email`, `address`), `customer` (`customer_id`, `customer_name`, `phone`, `address`), `user` (`user_id`, `full_name`, `username`, `password_hash`, `role`), `sales_order` (`order_id`, `order_date`, `total_amount`, `payment_method`, `customer_id`, `user_id`), `order_item` (`item_id`, `order_id`, `product_id`, `quantity`, `unit_price`, `subtotal`), and `stock_in` (`stock_in_id`, `product_id`, `supplier_id`, `user_id`, `quantity_added`, `date_received`, `cost_per_unit`). App-required fields such as SKU, customer email, account status, notes, and timestamps are retained as additional columns. Price changes are retained in `product_price_history`; staff attendance extends the model with `staff_attendance_pin` and `staff_attendance`; authenticated API access is recorded in `activity_log`.
 
 The schema enforces the requested relationship rules: category updates cascade and category deletion is restricted while products exist; supplier/customer deletion sets their optional references to `NULL`; order and stock-in user references and product history references are restricted; and deleting an order cascades to its order items.
 
-The inventory, customer catalog, sales product picker, and stock-in product picker use server-side 25-item pagination and 300 ms debounced search. Product search is backed by a trigram index. Shared Zod schemas validate matching authentication, product, order, and stock-in forms and backend routes; the API accepts order quantities but never trusts client prices. Password hashes use bcrypt and the `password_hash` column is `varchar(255)`.
+The inventory, customer catalog, sales product picker, stock-in product picker, order history, and activity log use server-side pagination; product pickers also use 300 ms debounced search. Product search is backed by a trigram index. Shared Zod schemas validate matching authentication, product, order, and stock-in forms and backend routes; the API accepts order quantities but never trusts client prices. Password hashes use bcrypt and the `password_hash` column is `varchar(255)`.
 
 ## Included workflows
 
@@ -81,7 +85,8 @@ The inventory, customer catalog, sales product picker, and stock-in product pick
 - Sales with server-side prices, stock validation, and transactional stock deduction
 - Transactional stock-in, order history, cancellation with stock restoration
 - Staff PIN clock-in/out, private staff history, and admin-wide attendance records; PINs are stored as hashes
-- Dashboard, date-filtered sales and best-seller reports, low-stock report, CSV exports, and print-ready reports and sales receipts
+- Admin-only activity log for authenticated API access, response statuses, and account attribution
+- Dashboard, date-filtered sales, best-seller, order, and low-stock reports, CSV exports, and print-ready reports and sales receipts
 
 All protected API routes require a bearer token, and role permissions are enforced by the backend as well as the frontend. Public registration always creates a Customer account; customers cannot select an employee or administrator role. Customer orders are created as pending and are associated with the signed-in customer, and customers can only retrieve their own orders. Business calculations and inventory changes happen in the backend; the frontend never connects directly to Supabase. The service role key is used only by the backend and bypasses RLS, so it must remain server-side.
 
