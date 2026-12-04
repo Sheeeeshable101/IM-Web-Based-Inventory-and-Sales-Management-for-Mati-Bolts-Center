@@ -909,56 +909,66 @@ CREATE TRIGGER product_log_price_change
 AFTER UPDATE OF unit_price ON public.product
 FOR EACH ROW EXECUTE FUNCTION public.log_product_price_change();
 
-CREATE OR REPLACE PROCEDURE public.sp_create_order(
+DROP PROCEDURE IF EXISTS public.sp_create_order(bigint, bigint, text, text, jsonb);
+CREATE PROCEDURE public.sp_create_order(
   p_customer_id bigint,
   p_user_id bigint,
   p_status text,
   p_payment_method text,
-  p_items jsonb
+  p_items jsonb,
+  INOUT p_result jsonb
 )
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  PERFORM public.api_create_order(p_customer_id, p_user_id, p_status, p_payment_method, p_items);
+  p_result := public.api_create_order(p_customer_id, p_user_id, p_status, p_payment_method, p_items);
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE public.sp_update_order_status(p_order_id bigint, p_status text)
+DROP PROCEDURE IF EXISTS public.sp_update_order_status(bigint, text);
+CREATE PROCEDURE public.sp_update_order_status(
+  p_order_id bigint,
+  p_status text,
+  INOUT p_result jsonb
+)
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  PERFORM public.api_update_order_status(p_order_id, p_status);
+  p_result := public.api_update_order_status(p_order_id, p_status);
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE public.sp_cancel_order(p_order_id bigint)
+DROP PROCEDURE IF EXISTS public.sp_cancel_order(bigint);
+CREATE PROCEDURE public.sp_cancel_order(p_order_id bigint, INOUT p_result jsonb)
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  PERFORM public.api_cancel_order(p_order_id);
+  p_result := public.api_cancel_order(p_order_id);
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE public.sp_record_stock_in(
+DROP PROCEDURE IF EXISTS public.sp_record_stock_in(bigint, bigint, bigint, integer, numeric, text);
+CREATE PROCEDURE public.sp_record_stock_in(
   p_product_id bigint,
   p_supplier_id bigint,
   p_user_id bigint,
   p_quantity integer,
   p_cost_per_unit numeric,
-  p_notes text
+  p_notes text,
+  INOUT p_result jsonb
 )
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  PERFORM public.api_record_stock_in(
+  p_result := public.api_record_stock_in(
     p_product_id,
     p_supplier_id,
     p_user_id,
@@ -969,16 +979,97 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.api_create_order_via_procedure(
+  p_customer_id bigint,
+  p_user_id bigint,
+  p_status text,
+  p_payment_method text,
+  p_items jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  result jsonb;
+BEGIN
+  CALL public.sp_create_order(p_customer_id, p_user_id, p_status, p_payment_method, p_items, result);
+  RETURN result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.api_update_order_status_via_procedure(p_order_id bigint, p_status text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  result jsonb;
+BEGIN
+  CALL public.sp_update_order_status(p_order_id, p_status, result);
+  RETURN result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.api_cancel_order_via_procedure(p_order_id bigint)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  result jsonb;
+BEGIN
+  CALL public.sp_cancel_order(p_order_id, result);
+  RETURN result;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.api_record_stock_in_via_procedure(
+  p_product_id bigint,
+  p_supplier_id bigint,
+  p_user_id bigint,
+  p_quantity integer,
+  p_cost_per_unit numeric,
+  p_notes text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  result jsonb;
+BEGIN
+  CALL public.sp_record_stock_in(
+    p_product_id,
+    p_supplier_id,
+    p_user_id,
+    p_quantity,
+    p_cost_per_unit,
+    p_notes,
+    result
+  );
+  RETURN result;
+END;
+$$;
+
 REVOKE ALL ON FUNCTION public.api_dashboard() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_low_stock() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_search_products(text, bigint, boolean, boolean, integer, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_category_product_counts() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_sales_report(date, date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_cancel_order(bigint) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.api_cancel_order_via_procedure(bigint) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_create_order(bigint, bigint, text, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_create_order(bigint, bigint, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.api_create_order_via_procedure(bigint, bigint, text, text, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_update_order_status(bigint, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.api_update_order_status_via_procedure(bigint, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_record_stock_in(bigint, bigint, bigint, integer, numeric, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.api_record_stock_in_via_procedure(bigint, bigint, bigint, integer, numeric, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_register_customer(text, text, text, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_register_customer(text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.api_update_customer_profile(bigint, text, text, text) FROM PUBLIC, anon, authenticated;
@@ -996,10 +1087,10 @@ REVOKE ALL ON FUNCTION public.return_stock_before_order_delete() FROM PUBLIC, an
 REVOKE ALL ON FUNCTION public.increment_stock_from_stock_in() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.return_stock_on_order_cancel() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.log_product_price_change() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON PROCEDURE public.sp_create_order(bigint, bigint, text, text, jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON PROCEDURE public.sp_update_order_status(bigint, text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON PROCEDURE public.sp_cancel_order(bigint) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON PROCEDURE public.sp_record_stock_in(bigint, bigint, bigint, integer, numeric, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON PROCEDURE public.sp_create_order(bigint, bigint, text, text, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON PROCEDURE public.sp_update_order_status(bigint, text, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON PROCEDURE public.sp_cancel_order(bigint, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON PROCEDURE public.sp_record_stock_in(bigint, bigint, bigint, integer, numeric, text, jsonb) FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION public.api_dashboard() TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_low_stock() TO service_role;
@@ -1007,10 +1098,14 @@ GRANT EXECUTE ON FUNCTION public.api_search_products(text, bigint, boolean, bool
 GRANT EXECUTE ON FUNCTION public.api_category_product_counts() TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_sales_report(date, date) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_cancel_order(bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.api_cancel_order_via_procedure(bigint) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_create_order(bigint, bigint, text, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_create_order(bigint, bigint, text, text, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.api_create_order_via_procedure(bigint, bigint, text, text, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_update_order_status(bigint, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.api_update_order_status_via_procedure(bigint, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_record_stock_in(bigint, bigint, bigint, integer, numeric, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.api_record_stock_in_via_procedure(bigint, bigint, bigint, integer, numeric, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_register_customer(text, text, text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_register_customer(text, text, text, text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_update_customer_profile(bigint, text, text, text) TO service_role;
@@ -1028,7 +1123,7 @@ GRANT EXECUTE ON FUNCTION public.return_stock_before_order_delete() TO service_r
 GRANT EXECUTE ON FUNCTION public.increment_stock_from_stock_in() TO service_role;
 GRANT EXECUTE ON FUNCTION public.return_stock_on_order_cancel() TO service_role;
 GRANT EXECUTE ON FUNCTION public.log_product_price_change() TO service_role;
-GRANT EXECUTE ON PROCEDURE public.sp_create_order(bigint, bigint, text, text, jsonb) TO service_role;
-GRANT EXECUTE ON PROCEDURE public.sp_update_order_status(bigint, text) TO service_role;
-GRANT EXECUTE ON PROCEDURE public.sp_cancel_order(bigint) TO service_role;
-GRANT EXECUTE ON PROCEDURE public.sp_record_stock_in(bigint, bigint, bigint, integer, numeric, text) TO service_role;
+GRANT EXECUTE ON PROCEDURE public.sp_create_order(bigint, bigint, text, text, jsonb, jsonb) TO service_role;
+GRANT EXECUTE ON PROCEDURE public.sp_update_order_status(bigint, text, jsonb) TO service_role;
+GRANT EXECUTE ON PROCEDURE public.sp_cancel_order(bigint, jsonb) TO service_role;
+GRANT EXECUTE ON PROCEDURE public.sp_record_stock_in(bigint, bigint, bigint, integer, numeric, text, jsonb) TO service_role;

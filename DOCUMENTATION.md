@@ -87,13 +87,13 @@ The browser does not connect directly to Supabase. The Supabase service-role key
 Admin navigation includes:
 
 1. **Dashboard** — sales and inventory summary, replenishment priorities, readiness indicators, quick links, and recent orders.
-2. **Reports** — sales and low-stock reporting.
+2. **Reports** — date-filtered sales totals, best sellers, low-stock reporting, CSV exports, and print-ready reports.
 3. **Catalog & stock** — product inventory, specifications, search, category filtering, low-stock filtering, product creation and editing, and Admin-only product deletion. Stock quantity changes are recorded through Stock-in.
 4. **New sale** — creates a sale, chooses a customer or walk-in, selects products and quantities, and records the payment method and order status.
-5. **Orders** — views orders, opens order details, completes pending orders, and cancels eligible orders.
+5. **Orders** — views orders, opens order details, prints sales receipts, completes pending orders, and cancels eligible orders.
 6. **Stock-in** — records product deliveries and their supplier, quantity, unit cost, and notes.
 7. **Attendance** — reviews staff attendance records.
-8. **Categories** — lists categories and lets an Admin add categories.
+8. **Categories** — lets an Admin add, edit, and delete categories. The database prevents deletion while products still use a category.
 9. **Suppliers** — views, adds, and edits supplier records; deletion is Admin-only.
 10. **Customers** — views, adds, and edits customer records; deletion is Admin-only.
 11. **Team & access** — creates, updates, and removes user accounts, subject to database relationships.
@@ -146,7 +146,7 @@ All API paths below are prefixed with `/api`.
 | Health | `GET /health` |
 | Authentication | `POST /auth/login`, `POST /auth/register` |
 | Products | `GET /products`, `POST /products`, `PUT /products/:id`, `DELETE /products/:id` |
-| Categories | `GET /categories`, `POST /categories` |
+| Categories | `GET /categories`, `POST /categories`, `PUT /categories/:id`, `DELETE /categories/:id` |
 | Suppliers | `GET /suppliers`, `POST /suppliers`, `PUT /suppliers/:id`, `DELETE /suppliers/:id` |
 | Customers | `GET /customers`, `POST /customers`, `PUT /customers/:id`, `DELETE /customers/:id` |
 | Orders | `GET /orders`, `GET /orders/:id`, `POST /orders`, `PATCH /orders/:id/status` |
@@ -195,7 +195,7 @@ It also provides stored procedures:
 - `sp_cancel_order`
 - `sp_record_stock_in`
 
-Supabase Data API calls use the corresponding `api_*` PostgreSQL functions, since the frontend/backend RPC integration exposes functions. The procedures provide database-callable procedure equivalents.
+Supabase Data API exposes functions to the backend rather than direct procedure calls. For order creation, status changes, cancellation, and stock-in, the backend calls `api_*_via_procedure` RPC functions. Each wrapper invokes its stored procedure with `CALL`, and each procedure delegates to the existing validated business routine. This keeps Supabase RPC compatibility while making the procedures part of the application workflow.
 
 ### Inventory and order integrity
 
@@ -206,16 +206,38 @@ Supabase Data API calls use the corresponding `api_*` PostgreSQL functions, sinc
 - Product price updates are recorded in price history.
 - Shared Zod schemas validate supported form and API inputs before database operations.
 
+### Transaction map and verification
+
+| Transaction | Application operation | Database effects | Failure/rollback case |
+|---|---|---|---|
+| Sale creation | `POST /api/orders` | Creates the order and its line items, calculates totals, and deducts stock. The operation is one atomic database call. | An invalid product or insufficient stock raises an error; no order or partial stock deduction is committed. |
+| Stock receiving | `POST /api/stock-in` | Inserts a stock-in record; the trigger increases product stock. | Invalid quantity, cost, or product raises an error and leaves stock unchanged. |
+| Order cancellation | `PATCH /api/orders/:id/status` with `Cancelled` | Changes status and restores each item's stock through the cancellation trigger. | A missing or already-cancelled order fails without a partial status or inventory update. |
+
+`database/for demo/transaction-evidence.sql` uses a temporary table to show explicit `BEGIN`, `COMMIT`, and `ROLLBACK` results without changing application data. For application evidence, run the test cases below in the assessment database and capture before/after screenshots; do not claim those screenshots until the tests are actually run.
+
+| Test | Action | Expected result |
+|---|---|---|
+| TX-01 | Place a valid sale for an available product. | Order and item rows appear; stock decreases by the ordered quantity. |
+| TX-02 | Attempt to sell more than the available quantity. | The API reports insufficient stock; no order is created and stock is unchanged. |
+| TX-03 | Record a valid stock-in. | A receipt row appears and stock increases by its quantity. |
+| TX-04 | Cancel an eligible order. | Status becomes `Cancelled` and stock is restored once. |
+| TX-05 | Run `database/for demo/transaction-evidence.sql`. | The commit probe count is 1 and rollback probe count is 0. |
+
 ## 7. Typical workflows
 
 ### Initial setup
 
 1. Enable the Supabase Data API.
 2. Back up existing data if the database is already in use.
-3. Run `database/schema.sql`, then `database/seed.sql`, then `database/data-api-functions.sql` in the Supabase SQL editor.
+3. Run `database/schema.sql`, then `database/data-api-functions.sql`, then `database/seed.sql` in the Supabase SQL editor. The seed script inserts four starter categories only; it does not add demo users, customers, products, orders, or stock-in records.
 4. Install project dependencies and configure `backend/.env`.
 5. Create the first Admin account with the seed script.
-6. Build the React frontend and start Express.
+6. To meet the assignment's sample-row requirement, run `database/for demo/assignment-sample-data.sql` in the assessment database. Together with the four starter categories, it brings each of the seven non-account core tables to at least 10 rows even on a clean database. It uses an existing active Admin/Staff account only for required foreign keys; it does not create accounts, and the `user` table is intentionally excluded.
+7. Run `database/for demo/transaction-evidence.sql` in SQL Editor to capture the isolated commit/rollback result.
+8. Build the React frontend and start Express.
+
+Keep assignment deliverables and any completed report or presentation in your own backed-up storage; they are not part of this application repository. Capture transaction evidence only after running the tests against the assessment database; do not present expected results as live database evidence.
 
 ### Staff setup
 
@@ -273,8 +295,10 @@ In Supabase SQL Editor, run the three SQL files in this order:
 
 ```text
 database/schema.sql
-database/seed.sql
 database/data-api-functions.sql
+database/seed.sql
+database/for demo/assignment-sample-data.sql  # optional assignment data; run after creating an Admin
+database/for demo/transaction-evidence.sql    # isolated commit/rollback proof
 ```
 
 Back up existing database data before applying schema updates.
@@ -370,6 +394,9 @@ The health endpoint is `GET http://localhost:3000/api/health`. A successful resp
 ├── database/
 │   ├── schema.sql             # Tables, relationships, indexes, and policies
 │   ├── seed.sql               # Starter categories
+│   ├── for demo/
+│   │   ├── assignment-sample-data.sql # Sample rows for the seven non-account tables
+│   │   └── transaction-evidence.sql # Isolated SQL commit/rollback demonstration
 │   └── data-api-functions.sql # API functions, procedures, and triggers
 ├── frontend/
 │   ├── css/                   # Base, layout, component, responsive styles

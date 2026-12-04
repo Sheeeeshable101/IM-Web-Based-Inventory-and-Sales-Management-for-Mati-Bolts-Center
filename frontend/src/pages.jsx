@@ -6,6 +6,7 @@ import {
   productInputSchema,
   stockInInputSchema
 } from '../../shared/schemas.js';
+import { downloadCsv, printView } from './csv-export.js';
 
 const pageSize = 25;
 
@@ -581,6 +582,32 @@ export function OrdersPage({ api, user, notify, openInfo }) {
           </div>
         ))}
         <div><strong>Total: {money(order.total_amount)}</strong></div>
+        <button type="button" className="button secondary print-receipt-button" onClick={() => printView('printing-receipt')}>Print receipt</button>
+        <section className="print-document" aria-hidden="true">
+          <header className="receipt-header">
+            <h1>Mati Bolts Center</h1>
+            <p>Sales receipt</p>
+          </header>
+          <dl className="receipt-meta">
+            <div><dt>Order</dt><dd>#{order.id}</dd></div>
+            <div><dt>Date</dt><dd>{dateTime(order.created_at)}</dd></div>
+            <div><dt>Customer</dt><dd>{user.role === 'Customer' ? user.name : (order.customer_name || 'Walk-in')}</dd></div>
+            <div><dt>Status</dt><dd>{order.status}</dd></div>
+            <div><dt>Payment method</dt><dd>{order.payment_method || 'Not specified'}</dd></div>
+          </dl>
+          <table className="receipt-table">
+            <thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Subtotal</th></tr></thead>
+            <tbody>{order.items.map((item, index) => (
+              <tr key={`${item.product_id}-${index}`}>
+                <td>{item.name || 'Product'}{item.sku?.trim() ? ` (${item.sku.trim()})` : ''}</td>
+                <td>{item.quantity}</td>
+                <td>{money(item.unit_price)}</td>
+                <td>{money(item.line_total)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          <p className="receipt-total"><strong>Total</strong><strong>{money(order.total_amount)}</strong></p>
+        </section>
       </>);
     } catch (error) {
       notify(error.message, true);
@@ -962,6 +989,18 @@ export function CategoriesPage({ api, notify, openForm }) {
 
   if (loading) return <Loading />;
   if (!categories) return <LoadFailure onRetry={retry} />;
+
+  async function deleteCategory(category) {
+    if (!confirm(`Delete "${category.name}"? Categories used by products cannot be deleted.`)) return;
+    try {
+      await api(`/categories/${category.id}`, { method: 'DELETE' });
+      notify('Category deleted.');
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      notify(error.message, true);
+    }
+  }
+
   return (
     <>
       <PageAction>
@@ -975,12 +1014,23 @@ export function CategoriesPage({ api, notify, openForm }) {
         })}>＋ Add category</button>
       </PageAction>
       <Table
-        headers={['Category', 'Description', 'Products']}
+        headers={['Category', 'Description', 'Products', 'Actions']}
         rows={categories.map((category) => (
           <tr key={category.id}>
             <td><strong>{category.name}</strong></td>
             <td>{category.description || '—'}</td>
             <td>{category.product_count || '—'}</td>
+            <td><div className="table-actions">
+              <button type="button" className="button secondary" onClick={() => openForm('Edit category', [
+                { name: 'name', label: 'Category name', required: true, value: category.name },
+                { name: 'description', label: 'Description', type: 'textarea', full: true, value: category.description }
+              ], async (values) => {
+                await api(`/categories/${category.id}`, { method: 'PUT', body: JSON.stringify(values) });
+                notify('Category updated.');
+                setRefresh((value) => value + 1);
+              })}>Edit</button>
+              <button type="button" className="button danger" onClick={() => deleteCategory(category)}>Delete</button>
+            </div></td>
           </tr>
         ))}
         empty="No categories added."
@@ -1115,6 +1165,10 @@ export function ReportsPage({ api, notify }) {
 
   async function runReport(event) {
     event?.preventDefault();
+    if (from && to && from > to) {
+      notify('The start date must be on or before the end date.', true);
+      return;
+    }
     const params = new URLSearchParams();
     if (from) params.set('from', from);
     if (to) params.set('to', to);
@@ -1134,9 +1188,27 @@ export function ReportsPage({ api, notify }) {
   if (loading) return <Loading />;
   if (!lowStock) return <LoadFailure onRetry={retry} />;
   return (
-    <>
+    <div className="printable-report">
       <section className="panel" style={{ marginBottom: 16 }}>
-        <div className="panel-heading"><div><h2>Sales report</h2><p>Completed sales by day and best-selling products</p></div></div>
+        <div className="panel-heading">
+          <div><h2>Sales report</h2><p>Completed sales by day and best-selling products</p></div>
+          <div className="report-actions">
+            <button type="button" className="button secondary" disabled={!report || reportLoading} onClick={() => printView('printing-report')}>Print reports</button>
+            <button type="button" className="button secondary" onClick={() => downloadCsv(
+              `daily-sales${from ? `-${from}` : ''}${to ? `-to-${to}` : ''}.csv`,
+              ['Date', 'Orders', 'Sales'],
+              report.daily.map((day) => [day.sale_date, day.order_count, day.sales_total])
+            )} disabled={!report || reportLoading}>Export daily sales</button>
+            <button type="button" className="button secondary" disabled={!report || reportLoading} onClick={() => downloadCsv(
+              `best-sellers${from ? `-${from}` : ''}${to ? `-to-${to}` : ''}.csv`,
+              ['Product', 'Units sold', 'Sales'],
+              report.top_sellers.map((product) => [product.name, product.quantity_sold, product.sales_total])
+            )}>Export best sellers</button>
+          </div>
+        </div>
+        <p className="print-report-range">
+          Date range: {from || 'All dates'} to {to || 'All dates'}
+        </p>
         <form className="toolbar" onSubmit={runReport}>
           <label>From <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
           <label>To <input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
@@ -1159,7 +1231,14 @@ export function ReportsPage({ api, notify }) {
         )}
       </section>
       <section className="panel">
-        <div className="panel-heading"><div><h2>Low-stock products</h2><p>Current quantity is at or below reorder level</p></div></div>
+        <div className="panel-heading">
+          <div><h2>Low-stock products</h2><p>Current quantity is at or below reorder level</p></div>
+          <button type="button" className="button secondary" onClick={() => downloadCsv(
+            'low-stock-products.csv',
+            ['SKU', 'Product', 'Category', 'In stock', 'Reorder at'],
+            lowStock.map((product) => [product.sku, product.name, product.category_name, product.stock_quantity, product.reorder_level])
+          )}>Export low stock</button>
+        </div>
         <Table
           headers={['Stock Keeping Unit', 'Product', 'Category', 'In stock', 'Reorder at']}
           rows={lowStock.map((product) => (
@@ -1171,7 +1250,7 @@ export function ReportsPage({ api, notify }) {
           empty="No products need restocking."
         />
       </section>
-    </>
+    </div>
   );
 }
 

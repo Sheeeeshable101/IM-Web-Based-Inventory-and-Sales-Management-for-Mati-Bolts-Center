@@ -22,7 +22,7 @@ router.post('/orders', wrap(async (req, res) => {
     throw new HttpError(400, 'New orders may be Pending or Completed.');
   }
   const paymentMethod = order.payment_method || null;
-  const result = await db.execute(db.client.rpc('api_create_order', {
+  const result = await db.execute(db.client.rpc('api_create_order_via_procedure', {
     p_customer_id: customerId,
     p_user_id: req.user.id,
     p_status: status,
@@ -129,8 +129,8 @@ router.patch('/orders/:id/status', requireStaff, wrap(async (req, res) => {
   }
   const orderId = positiveInteger(req.params.id, 'id');
   const result = status === 'Cancelled'
-    ? await db.execute(db.client.rpc('api_cancel_order', { p_order_id: orderId }))
-    : await db.execute(db.client.rpc('api_update_order_status', {
+    ? await db.execute(db.client.rpc('api_cancel_order_via_procedure', { p_order_id: orderId }))
+    : await db.execute(db.client.rpc('api_update_order_status_via_procedure', {
       p_order_id: orderId,
       p_status: status
     }));

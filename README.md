@@ -9,7 +9,7 @@ An inventory and sales management system with role-specific admin, staff, and cu
 
 ## Setup
 
-1. In your Supabase project, enable the **Data API**. Back up existing data, then run `database/schema.sql`, `database/seed.sql`, and `database/data-api-functions.sql`, in that order. The schema migration renames the existing ID/name/quantity columns to the final data-dictionary names without dropping the eight tables or their records, adds the missing product/contact/payment fields, and reapplies the foreign-key actions. Rerun all three files in this order when updating an existing project.
+1. In your Supabase project, enable the **Data API**. Back up existing data, then run `database/schema.sql`, `database/data-api-functions.sql`, and `database/seed.sql`, in that order. The schema migration renames existing ID/name/quantity columns to the final data-dictionary names without dropping the eight tables or their records, adds missing fields, and reapplies foreign-key actions. The seed script inserts four starter categories only.
 2. Install the shared validation dependency from the repository root:
 
    ```powershell
@@ -39,14 +39,16 @@ An inventory and sales management system with role-specific admin, staff, and cu
    npm run seed:users
    ```
 
-6. Install the frontend dependencies and build the React app:
+6. For the assignment's sample-row requirement, run `database/for demo/assignment-sample-data.sql` in Supabase SQL Editor after creating an Admin account. Together with the four starter categories, it brings each of the seven non-account core tables to at least 10 rows, even on a clean database. It uses an existing active Admin/Staff for required foreign keys and does not create user accounts; the `user` table is intentionally excluded. Use this only in the database you intend to submit or demonstrate.
+
+7. Install the frontend dependencies and build the React app:
 
    ```powershell
    npm --prefix ../frontend install
    npm --prefix ../frontend run build
    ```
 
-7. Start the server and open the application:
+8. Start the server and open the application:
 
    ```powershell
    npm start
@@ -79,13 +81,15 @@ The inventory, customer catalog, sales product picker, and stock-in product pick
 - Sales with server-side prices, stock validation, and transactional stock deduction
 - Transactional stock-in, order history, cancellation with stock restoration
 - Staff PIN clock-in/out, private staff history, and admin-wide attendance records; PINs are stored as hashes
-- Dashboard, sales reports, and low-stock report
+- Dashboard, date-filtered sales and best-seller reports, low-stock report, CSV exports, and print-ready reports and sales receipts
 
 All protected API routes require a bearer token, and role permissions are enforced by the backend as well as the frontend. Public registration always creates a Customer account; customers cannot select an employee or administrator role. Customer orders are created as pending and are associated with the signed-in customer, and customers can only retrieve their own orders. Business calculations and inventory changes happen in the backend; the frontend never connects directly to Supabase. The service role key is used only by the backend and bypasses RLS, so it must remain server-side.
 
 Attendance permissions are role-specific: staff set their own six-digit PIN and can clock in/out and view only their own records; admins can review all staff records; customers cannot access attendance. PINs are stored as bcrypt hashes and are never returned by the API.
 
-The database defines the requested functions `fn_stock_status`, `fn_order_total`, `fn_daily_sales`, and `fn_sales_report`. It also provides SQL procedures including `sp_create_order`, `sp_update_order_status`, `sp_cancel_order`, and `sp_record_stock_in`. Triggers record product price changes, validate and price order items, deduct/restore stock for order changes and cancellation, and maintain order totals and stock-in counts. `sales_order.status` is constrained text (`Pending`, `Completed`, or `Cancelled`); cancellation uses the dedicated `sp_cancel_order`/`api_cancel_order` path. Procedures are callable with PostgreSQL `CALL`; the app uses API functions because Supabase Data API RPC exposes functions. Order creation, status changes, cancellation, and stock-in are atomic database operations.
+The database defines business functions including `fn_stock_status`, `fn_order_total`, `fn_daily_sales`, and `fn_sales_report`; stored procedures including `sp_create_order`, `sp_update_order_status`, `sp_cancel_order`, and `sp_record_stock_in`; and triggers for price history, order-item validation/pricing, stock adjustment, and order totals. Supabase Data API exposes functions rather than procedures, so the order and stock-in routes call `api_*_via_procedure` RPC functions, which invoke the matching stored procedure with PostgreSQL `CALL`. The procedures delegate to the existing validated business routines. These database calls are atomic; order creation, status changes, cancellation, and stock-in either complete together or fail without partial changes.
+
+Keep assignment deliverables and any completed report or presentation in your own backed-up storage; they are not part of this application repository.
 
 ## Frontend files
 

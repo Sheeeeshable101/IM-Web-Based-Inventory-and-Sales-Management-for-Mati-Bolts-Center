@@ -94,7 +94,6 @@ CREATE TABLE IF NOT EXISTS public.stock_in (
   cost_per_unit numeric(12, 2) NOT NULL CHECK (cost_per_unit >= 0),
   notes text
 );
-
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'category' AND column_name = 'id')

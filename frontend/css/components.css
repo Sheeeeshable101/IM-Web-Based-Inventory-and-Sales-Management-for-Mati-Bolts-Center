@@ -111,8 +111,22 @@ input:focus, select:focus, textarea:focus { border-color: #8398aa; box-shadow: 0
 .cart-qty { width: 70px; }
 .total-line { display: flex; justify-content: space-between; padding: 15px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.print-report-range { display: none; }
 .detail-list { display: grid; gap: 10px; color: #4b5c6a; font-size: 12px; }
 .detail-list strong { color: #203447; }
+.print-receipt-button { justify-self: start; margin-top: 8px; }
+.print-document { display: none; }
+.receipt-header { margin-bottom: 24px; text-align: center; }
+.receipt-header h1 { margin: 0; color: #1d3042; font-size: 24px; }
+.receipt-header p { margin: 5px 0 0; color: #607181; }
+.receipt-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; margin: 0 0 22px; }
+.receipt-meta div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+.receipt-meta dt { color: #607181; font-weight: 600; }
+.receipt-meta dd { margin: 0; color: #1d3042; }
+.receipt-table { white-space: normal; }
+.receipt-table td:first-child { width: 52%; }
+.receipt-total { display: flex; justify-content: space-between; margin-top: 18px; padding-top: 12px; border-top: 2px solid #263d52; font-size: 16px; }
 .customer-intro { margin: 0 0 16px; }
 .customer-cart { margin-top: 22px; }
 .profile-form { display: grid; max-width: 650px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
@@ -175,3 +189,70 @@ input:focus, select:focus, textarea:focus { border-color: #8398aa; box-shadow: 0
 .quick-action-arrow { margin-left: auto; color: #96a4ad; }
 .recent-orders-panel .table-panel { border: 0; box-shadow: none; }
 .recent-orders-panel th { background: #f7f9fa; }
+
+@media print {
+  @page { margin: 16mm; }
+
+  body.printing-report *,
+  body.printing-receipt * {
+    visibility: hidden !important;
+  }
+
+  body.printing-report .printable-report,
+  body.printing-report .printable-report *,
+  body.printing-receipt .record-dialog,
+  body.printing-receipt .record-dialog .print-document,
+  body.printing-receipt .record-dialog .print-document * {
+    visibility: visible !important;
+  }
+
+  body.printing-report .printable-report {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    background: #fff;
+  }
+
+  body.printing-report .report-actions,
+  body.printing-report form,
+  body.printing-receipt .record-dialog .dialog-heading,
+  body.printing-receipt .record-dialog .detail-list,
+  body.printing-receipt .record-dialog .error-message {
+    display: none !important;
+  }
+
+  body.printing-report .print-report-range {
+    display: block;
+  }
+
+  body.printing-report .table-wrap {
+    overflow: visible;
+  }
+
+  body.printing-report table {
+    white-space: normal;
+  }
+
+  body.printing-receipt .record-dialog {
+    position: static;
+    display: block;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+
+  body.printing-receipt .record-dialog::backdrop {
+    display: none;
+  }
+
+  body.printing-receipt .record-dialog form {
+    padding: 0;
+  }
+
+  body.printing-receipt .record-dialog .print-document {
+    display: block;
+  }
+}

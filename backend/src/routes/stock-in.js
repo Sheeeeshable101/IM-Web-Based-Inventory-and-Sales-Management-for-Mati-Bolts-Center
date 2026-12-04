@@ -35,7 +35,7 @@ router.post('/stock-in', requireStaff, wrap(async (req, res) => {
   const { stockInInputSchema } = await sharedSchemas;
   const { product_id: productId, quantity, cost_per_unit: costPerUnit, supplier_id: supplierId, notes } =
     parseInput(stockInInputSchema, req.body);
-  const result = await db.execute(db.client.rpc('api_record_stock_in', {
+  const result = await db.execute(db.client.rpc('api_record_stock_in_via_procedure', {
     p_product_id: productId,
     p_supplier_id: supplierId,
     p_user_id: req.user.id,

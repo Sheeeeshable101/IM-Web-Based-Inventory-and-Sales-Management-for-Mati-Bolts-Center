@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { wrap, requireFields } = require('./common');
+const { HttpError, wrap, requireFields, positiveInteger } = require('./common');
 const { requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -28,6 +28,30 @@ router.post('/categories', requireAdmin, wrap(async (req, res) => {
     .select('id:category_id')
     .single());
   res.status(201).json({ id: category.id });
+}));
+
+router.put('/categories/:id', requireAdmin, wrap(async (req, res) => {
+  requireFields(req.body, ['name']);
+  const [updated] = await db.execute(db.client
+    .from('category')
+    .update({
+      category_name: String(req.body.name).trim(),
+      description: req.body.description || null
+    })
+    .eq('category_id', positiveInteger(req.params.id, 'id'))
+    .select('id:category_id'));
+  if (!updated) throw new HttpError(404, 'Category not found.');
+  res.json({ message: 'Category updated.' });
+}));
+
+router.delete('/categories/:id', requireAdmin, wrap(async (req, res) => {
+  const [deleted] = await db.execute(db.client
+    .from('category')
+    .delete()
+    .eq('category_id', positiveInteger(req.params.id, 'id'))
+    .select('id:category_id'));
+  if (!deleted) throw new HttpError(404, 'Category not found.');
+  res.status(204).end();
 }));
 
 module.exports = router;
