@@ -417,6 +417,10 @@ The health endpoint is `GET http://localhost:3000/api/health`. A successful resp
 
 ## 13. Current scope notes
 
+### Implementation status
+
+Core application coding for the currently implemented feature set is complete, and the automated checks documented in [QA.md](./QA.md) pass. This does not mean the project is fully production-ready or that every requested feature has been completed: category editing/deletion is not exposed in the UI, and hosted deployment, recovery/uptime setup, browser CSV download, and rendered print output remain unverified. See [QA.md](./QA.md) for the tested scope and outstanding checks.
+
 - Suppliers are managed by Staff and Admin as records; they do not have sign-in accounts.
 - Categories can be listed and added in the current UI. Category editing and deletion are not currently exposed there.
 - Customer self-registration always creates a Customer account.
