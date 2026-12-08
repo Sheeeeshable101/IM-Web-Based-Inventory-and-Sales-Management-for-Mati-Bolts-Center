@@ -1,0 +1,28 @@
+{
+  "name": "mati-bolts-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Inventory and sales management API for Mati Bolts Center",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed:users": "node scripts/seed-users.js",
+    "check:performance": "node scripts/check-performance.js",
+    "test": "node --test",
+    "check": "node --check src/server.js && node --check src/db.js && node --check src/routes/api.js && node --check src/routes/activity.js && node --check src/routes/attendance.js && node --check src/routes/auth.js && node --check src/routes/categories.js && node --check src/routes/customer-portal.js && node --check src/routes/customers.js && node --check src/routes/orders.js && node --check src/routes/products.js && node --check src/routes/reports.js && node --check src/routes/stock-in.js && node --check src/routes/stock-movements.js && node --check src/routes/suppliers.js && node --check src/routes/users.js && node --check src/middleware/activity-audit.js && node --check src/middleware/auth.js && node --check src/middleware/roles.js && node --check src/utils/attendance-pin.js && node --check scripts/check-performance.js && node --check scripts/seed-users.js",
+    "build:frontend": "npm --prefix ../frontend run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
