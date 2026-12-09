@@ -1,9 +1,29 @@
+# Dependencies
+node_modules/
 backend/node_modules/
 frontend/node_modules/
 shared/node_modules/
+
+# Build output
 frontend/dist/
-# Local environment files may contain secrets.
+
+# Local environment files (may contain secrets)
 .env
 .env.*
 !.env.example
+!**/.env.example
+
+# Generated documentation, screenshots & reference/temp PDFs (local only)
+docs/
+screeshots/
+screenshots/
+IM_FINAL PROJECT_FINESSE_DOCUMENTATION.pdf
+_requirements-review-temp.pdf
+
+# Editor, OS, Office locks & debug logs
+.vscode/
+.DS_Store
+Thumbs.db
+~$*
+*.log
 npm-debug.log*

@@ -92,7 +92,7 @@ function Pagination({ page, total, onPageChange, label = 'Pages' }) {
   );
 }
 
-function ProductPicker({ api, notify, value, onChange, availableOnly = false }) {
+function ProductPicker({ api, notify, value, onChange, availableOnly = false, refreshKey = 0 }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const debouncedQuery = useDebouncedValue(query);
@@ -104,7 +104,7 @@ function ProductPicker({ api, notify, value, onChange, availableOnly = false }) 
     });
     if (availableOnly) params.set('available_only', '1');
     return api(`/products?${params}`);
-  }, [api, page, debouncedQuery, availableOnly], notify);
+  }, [api, page, debouncedQuery, availableOnly, refreshKey], notify);
 
   const selectedIsVisible = data?.items.some((product) => String(product.id) === String(value?.id));
 
@@ -150,7 +150,7 @@ function ProductPicker({ api, notify, value, onChange, availableOnly = false }) 
 }
 
 function Badge({ status }) {
-  return <span className={`badge ${String(status).toLowerCase()}`}>{status}</span>;
+  return <span className={`badge ${String(status).toLowerCase().trim().replace(/\s+/g, '-')}`}>{status}</span>;
 }
 
 function Loading({ label = 'Loading…' }) {
@@ -1138,7 +1138,11 @@ export function StockInPage({ api, notify, openForm }) {
       { name: 'date_received', label: 'Date received (leave blank for now)', type: 'datetime-local', full: true },
       { name: 'notes', label: 'Notes', type: 'textarea', full: true }
     ], async (values) => {
-      await api('/stock-in', { method: 'POST', body: JSON.stringify(parseForm(stockInInputSchema, values)) });
+      const parsed = parseForm(stockInInputSchema, values);
+      await api('/stock-in', { method: 'POST', body: JSON.stringify(parsed) });
+      setSelectedProduct((current) => current
+        ? { ...current, stock_quantity: Number(current.stock_quantity || 0) + Number(parsed.quantity) }
+        : current);
       notify('Stock-in recorded and inventory updated.');
       setRefresh((value) => value + 1);
     });
@@ -1146,7 +1150,7 @@ export function StockInPage({ api, notify, openForm }) {
 
   return (
     <>
-      <ProductPicker api={api} notify={notify} value={selectedProduct} onChange={setSelectedProduct} />
+      <ProductPicker api={api} notify={notify} value={selectedProduct} onChange={setSelectedProduct} refreshKey={refresh} />
       <PageAction className="stock-in-actions">
         <button type="button" className="button primary" onClick={addStockIn}>＋ Record stock-in</button>
         <select aria-label="Filter deliveries by supplier" value={supplierFilter} onChange={(event) => setSupplierFilter(event.target.value)}>
@@ -1239,7 +1243,7 @@ export function StockMovementsPage({ api, notify, openForm }) {
           </div>
           <button type="button" className="button primary" onClick={openAdjustment}>± Adjust stock</button>
         </div>
-        <ProductPicker api={api} notify={notify} value={selectedProduct} onChange={setSelectedProduct} />
+        <ProductPicker api={api} notify={notify} value={selectedProduct} onChange={setSelectedProduct} refreshKey={refresh} />
       </section>
 
       <div className="toolbar">

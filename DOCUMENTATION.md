@@ -179,7 +179,7 @@ The database uses PostgreSQL hosted by Supabase. The eight core tables are:
 Additional tables support:
 
 - `product_price_history` — records old and new prices and change metadata.
-- `stock_movement` — records every inventory quantity change (sales, stock-ins, order cancellations, reversals, and manual adjustments) with before/after stock, actor, reference, and reason.
+- `stock_movement` — records every inventory quantity change (`Stock-in`, `Sale`, `Order Cancelled`, `Adjustment`, `Order Adjustment`, `Order Reversal`) with `reference_type` (`sales_order`, `stock_in`, `manual_adjustment`), before/after stock, actor, reference ID, and reason. Both `stock_movement_movement_type_check` and `stock_movement_reference_type_check` are idempotently enforced by `database/schema.sql`.
 - `staff_attendance_pin` — stores staff PIN hashes.
 - `staff_attendance` — stores time-in and time-out records.
 - `activity_log` — stores authenticated account, actor username, semantic action, description, related record ID, API route template, method, response status, and timestamp. It intentionally excludes request bodies, passwords, PINs, and IP addresses.
@@ -405,12 +405,20 @@ The health endpoint is `GET http://localhost:3000/api/health`. A successful resp
 │   │   └── server.js          # Express server
 │   └── test/                  # Backend authorization tests
 ├── database/
-│   ├── schema.sql             # Tables, relationships, indexes, and policies
-│   ├── seed.sql               # Starter categories
-│   ├── for demo/
-│   │   ├── assignment-sample-data.sql # Sample rows for the seven non-account tables
-│   │   └── transaction-evidence.sql # Isolated SQL commit/rollback demonstration
-│   └── data-api-functions.sql # API functions, procedures, and triggers
+│   ├── schema.sql                             # Tables, relationships, constraints, indexes, and RLS policies
+│   ├── seed.sql                               # Starter categories
+│   ├── data-api-functions.sql                 # API functions, txn_*, sp_*, trg_*, and fn_* routines
+│   ├── IM101_Team09_Database.sql              # Consolidated IM101 database submission script
+│   └── for demo/
+│       ├── assignment-sample-data.sql         # Sample rows (>=10) for the seven core business tables
+│       ├── supabase-documentation-queries.sql # Step-by-step Supabase SQL Editor proof playbook
+│       └── transaction-evidence.sql           # Isolated SQL commit/rollback demonstration
+├── docs/
+│   ├── build-documentation.mjs                # Automated FINESSE-style HTML/PDF documentation generator
+│   ├── IM101_Team09_Documentation.pdf         # Final IM101 Team09 Documentation PDF (with embedded live proofs)
+│   ├── IM101_Team09_ERD.pdf                   # Vector 13-table 3NF ERD export
+│   └── assets/                                # Supabase schema, routines, table, and CV photo assets
+├── screeshots/                                # Live Supabase SQL Editor & Table Editor proof screenshots
 ├── frontend/
 │   ├── css/                   # Base, layout, component, responsive styles
 │   └── src/                   # React entry point, app shell, and pages
@@ -423,7 +431,7 @@ The health endpoint is `GET http://localhost:3000/api/health`. A successful resp
 
 ### Implementation status
 
-Core application coding for the full PDF functional specification and live 13-table database schema is complete, and the automated checks pass. Remaining operational readiness items—hosted deployment, backup/restore rehearsal, uptime monitoring, browser CSV download verification, and rendered print output verification—are tracked in [QA.md](./QA.md) and [IMPROVEMENTS.md](./IMPROVEMENTS.md).
+Core application coding for the full functional specification and live 13-table Supabase database schema is complete, all automated suites pass (15/15 backend, 4/4 shared, 22/22 syntax checks, 130-module Vite build), and live Supabase QA has verified ≥10 sample records across all 7 main tables plus live execution of all `txn_*`, `sp_*`, `trg_*`, `fn_*`, and `SAVEPOINT` proofs (embedded in `docs/IM101_Team09_Documentation.pdf`). Remaining operational items (hosted deployment, backup/restore rehearsal, and optional live UI click-through captures) are tracked in [QA.md](./QA.md).
 
 - Suppliers are managed by Staff and Admin as records; they do not have sign-in accounts.
 - Categories support full Admin CRUD (list, add, edit, and delete when unused by products).

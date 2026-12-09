@@ -358,6 +358,14 @@ ALTER TABLE public.product ALTER COLUMN reorder_level DROP NOT NULL;
 ALTER TABLE public."user" DROP CONSTRAINT IF EXISTS user_role_check;
 ALTER TABLE public."user"
   ADD CONSTRAINT user_role_check CHECK (role IN ('Admin', 'Staff', 'Customer'));
+ALTER TABLE public.stock_movement DROP CONSTRAINT IF EXISTS stock_movement_movement_type_check;
+ALTER TABLE public.stock_movement
+  ADD CONSTRAINT stock_movement_movement_type_check
+  CHECK (movement_type IN ('Stock-in', 'Sale', 'Order Cancelled', 'Adjustment', 'Order Adjustment', 'Order Reversal'));
+ALTER TABLE public.stock_movement DROP CONSTRAINT IF EXISTS stock_movement_reference_type_check;
+ALTER TABLE public.stock_movement
+  ADD CONSTRAINT stock_movement_reference_type_check
+  CHECK (reference_type IS NULL OR reference_type IN ('sales_order', 'stock_in', 'manual_adjustment'));
 CREATE UNIQUE INDEX IF NOT EXISTS user_customer_id_idx
   ON public."user"(customer_id) WHERE customer_id IS NOT NULL;
 
@@ -2392,8 +2400,7 @@ GRANT EXECUTE ON PROCEDURE public.sp_register_customer(text, text, text, text, t
 -- ============================================================================
 -- PART 3: STARTER CATEGORIES & SAMPLE DATA (>= 10 ROWS PER MAIN TABLE)
 -- Note: User accounts are seeded with bcrypt password hashes via
---       
-pm run seed:users, the Admin UI, or Customer Sign-up (never plaintext).
+--       `npm run seed:users`, the Admin UI, or Customer Sign-up (never plaintext).
 --       Create at least one active Admin/Staff account before running Part 3.
 -- ============================================================================
 INSERT INTO public.category (category_name, description) VALUES

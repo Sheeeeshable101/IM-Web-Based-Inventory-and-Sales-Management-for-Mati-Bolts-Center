@@ -71,9 +71,9 @@ td strong { color: #1d3042; font-weight: 700; }
 .pagination .button { min-height: 32px; }
 .pagination .button:disabled { cursor: not-allowed; opacity: .5; }
 .badge { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 20px; color: #526371; background: #f0f3f5; font-size: 9px; font-weight: 700; }
-.badge.completed, .badge.active, .badge.stock-in { color: #14754f; background: #e6f5ee; }
-.badge.pending, .badge.adjustment { color: #9b6811; background: #fff4d8; }
-.badge.cancelled, .badge.inactive { color: #ad4242; background: #fdecec; }
+.badge.completed, .badge.active, .badge.stock-in, .badge.in-stock { color: #14754f; background: #e6f5ee; }
+.badge.pending, .badge.adjustment, .badge.low-stock, .badge.order-adjustment { color: #9b6811; background: #fff4d8; }
+.badge.cancelled, .badge.inactive, .badge.order-cancelled, .badge.out-of-stock, .badge.order-reversal { color: #ad4242; background: #fdecec; }
 .badge.sale { color: #244c69; background: #e7f2f7; }
 .empty-state { padding: 38px 20px; color: #8794a2; text-align: center; font-size: 12px; }
 .load-failure { display: grid; min-height: 250px; align-content: center; justify-items: center; gap: 12px; padding: 36px 24px; border: 1px solid #e7ecef; border-radius: 12px; background: #fff; text-align: center; box-shadow: 0 4px 18px rgba(28, 48, 65, .04); }
