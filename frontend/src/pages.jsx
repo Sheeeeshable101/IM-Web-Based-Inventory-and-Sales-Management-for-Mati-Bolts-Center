@@ -8,6 +8,7 @@ import {
 export { SupportTicketsPage } from './SupportTicketsPage.jsx';
 export { CustomerShopPage } from './CustomerShopPage.jsx';
 import { downloadCsv, printView } from './csv-export.js';
+import { formatPhoneForApi, phoneDigits } from './phone-input.js';
 
 const pageSize = 25;
 
@@ -1220,6 +1221,7 @@ export function CustomerProfilePage({ api, user, notify, onProfileNameChange, on
     setSaving(true);
     try {
       const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+      if (values.phone) values.phone = formatPhoneForApi(values.phone);
       const updated = await api('/customer/profile', { method: 'PUT', body: JSON.stringify(values) });
       onProfileNameChange(updated.name);
       notify('Profile updated.');
@@ -1309,7 +1311,7 @@ export function CustomerProfilePage({ api, user, notify, onProfileNameChange, on
           <form className="profile-form profile-pass-form" onSubmit={updateProfile}>
             <label>Full name<input name="name" autoComplete="name" maxLength="120" defaultValue={profile.name} required /></label>
             <label>Username<input value={profile.username} disabled /></label>
-            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="16" defaultValue={profile.phone || ''} placeholder="+63 917-123-4567" pattern="\+63 9\d{2}-\d{3}-\d{4}" title="Use +63 9XX-XXX-XXXX format" /></label>
+            <label>Phone<input name="phone" type="tel" inputMode="numeric" autoComplete="tel" maxLength="12" defaultValue={phoneDigits(profile.phone)} placeholder="639171234567" pattern="63\d{10}" title="Enter 12 digits starting with 63" onChange={(event) => { event.currentTarget.value = phoneDigits(event.currentTarget.value); }} /></label>
             <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" defaultValue={profile.email || ''} placeholder="you@example.com" /></label>
             <label className="full">Address<textarea name="address" maxLength="200" rows="3" defaultValue={profile.address || ''} placeholder="Street, barangay, city" /></label>
             <div className="profile-pass-save-row full">
@@ -1624,14 +1626,15 @@ function contactFields(record = {}, includeAddress = false, includeContactPerson
     ...(includeContactPerson ? [{ name: 'contact_person', label: 'Contact person', value: record.contact_person }] : []),
     {
       name: 'phone',
-      label: includeAddress ? 'Phone (+63 9XX-XXX-XXXX)' : 'Phone',
+      label: includeAddress ? 'Phone (numbers only)' : 'Phone',
       value: record.phone,
+      numericPhone: true,
       ...(includeAddress ? {
         type: 'tel',
-        maxlength: '16',
-        placeholder: '+63 917-123-4567',
-        pattern: '\\+63 9\\d{2}-\\d{3}-\\d{4}',
-        title: 'Use +63 9XX-XXX-XXXX format'
+        maxlength: '12',
+        placeholder: '639171234567',
+        pattern: '63\\d{10}',
+        title: 'Enter 12 digits starting with 63'
       } : {})
     },
     { name: 'email', label: 'Email', type: 'email', value: record.email },
