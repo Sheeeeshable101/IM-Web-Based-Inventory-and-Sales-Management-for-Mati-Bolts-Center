@@ -145,6 +145,25 @@ input:focus, select:focus, textarea:focus { border-color: #8398aa; box-shadow: 0
 .profile-form label { display: grid; gap: 6px; color: #4a5b6b; font-size: 11px; font-weight: 600; }
 .profile-form .full { grid-column: 1 / -1; }
 .profile-form .button { justify-self: start; }
+.support-page { display: grid; gap: 20px; }
+.support-ticket-form, .support-ticket-reply { display: grid; gap: 12px; }
+.support-ticket-form label, .support-ticket-reply label { display: grid; gap: 6px; color: #4a5b6b; font-size: 11px; font-weight: 600; }
+.support-ticket-form textarea, .support-ticket-reply textarea { resize: vertical; }
+.support-ticket-form .button, .support-ticket-reply .button { justify-self: start; }
+.support-list-heading { margin: 0 0 12px; }
+.support-ticket-list { display: grid; gap: 12px; }
+.support-ticket-card { display: grid; gap: 14px; }
+.support-ticket-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.support-ticket-header h3 { margin: 0; color: #203447; font-size: 14px; }
+.support-ticket-number { margin: 0 0 5px; color: #386981; font-size: 11px; font-weight: 800; }
+.support-ticket-meta { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
+.support-ticket-concern, .support-ticket-response { padding: 12px; border-radius: 8px; background: #f7f9fa; }
+.support-ticket-concern strong, .support-ticket-response strong { color: #304654; font-size: 11px; }
+.support-ticket-concern p, .support-ticket-response p { margin: 6px 0 0; color: #4b5c6a; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.support-ticket-response { border-left: 3px solid #6f9e89; background: #f2f8f5; }
+.support-ticket-response small { display: block; margin-top: 7px; color: var(--muted); font-size: 10px; }
+.support-ticket-reply { padding-top: 14px; border-top: 1px solid #edf0f3; }
+.badge.in-progress { color: #315b77; background: #e7f2f7; }
 .attendance-clock-form { margin: 0; }
 .attendance-clock-form label { display: grid; min-width: 180px; gap: 6px; color: #4a5b6b; font-size: 11px; font-weight: 600; }
 .password-field { position: relative; display: block; }

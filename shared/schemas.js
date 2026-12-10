@@ -105,6 +105,16 @@ export const orderInputSchema = z.object({
     })
 }).strict();
 
+export const supportTicketInputSchema = z.object({
+  subject: nonEmptyText('Subject', 120),
+  concern: nonEmptyText('Concern', 4000)
+}).strict();
+
+export const supportTicketUpdateSchema = z.object({
+  status: z.enum(['Open', 'In Progress', 'Resolved']),
+  staff_response: optionalText(4000)
+}).strict();
+
 export const stockInInputSchema = z.object({
   product_id: positiveId,
   supplier_id: nullableId,
@@ -138,12 +148,12 @@ export const customerRegistrationInputSchema = z.object({
     .max(32, 'Username must be no more than 32 characters.')
     .regex(/^[A-Za-z0-9._-]+$/, 'Use only letters, numbers, dots, underscores, or hyphens in the username.'),
   password: passwordInput,
-  phone: optionalText(40),
+  phone: nonEmptyText('Phone', 40),
   email: z.preprocess(
-    (value) => value === '' || value === undefined ? null : value,
-    z.string().trim().email('Enter a valid email address.').max(254).nullable()
+    (value) => typeof value === 'string' ? value.trim() : value,
+    z.string().min(1, 'Email is required.').email('Enter a valid email address.').max(254)
   ),
-  address: optionalText(200)
+  address: nonEmptyText('Address', 200)
 }).strict();
 
 export const productSearchInputSchema = z.object({

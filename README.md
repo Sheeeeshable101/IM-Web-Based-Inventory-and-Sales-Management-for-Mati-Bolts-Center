@@ -9,7 +9,7 @@ An inventory and sales management system with role-specific admin, staff, and cu
 
 ## Setup
 
-1. In your Supabase project, enable the **Data API**. Back up existing data, then run `database/schema.sql`, `database/data-api-functions.sql`, and `database/seed.sql`, in that order. The schema migration renames existing ID/name/quantity columns to the final data-dictionary names without dropping the eight tables or their records, adds missing fields, and reapplies foreign-key actions. The seed script inserts four starter categories only.
+1. In your Supabase project, enable the **Data API**. Back up existing data, then run `database/schema.sql`, `database/data-api-functions.sql`, and `database/seed.sql`, in that order. The schema migration renames existing ID/name/quantity columns to the final data-dictionary names without dropping the eight tables or their records, adds missing fields, and reapplies foreign-key actions. The seed script inserts four starter categories only. To enable customer support tickets, also run `database/support-tickets.sql` in the Supabase SQL Editor.
 2. Install dependencies for `shared/`, `backend/`, and `frontend/` from the repository root, and create your local backend environment file:
 
    ```powershell
@@ -73,7 +73,8 @@ The inventory, customer catalog, sales product picker, stock-in product picker, 
 
 - Admin accounts have full access, including user and category administration.
 - Staff accounts can handle daily operations and reports, but cannot administer users/categories or delete records.
-- Customers can sign up immediately, browse available products, place orders, view only their own order history, and update their contact profile.
+- Customers can sign up with required name, phone, email, address, username, and password, browse available products, place orders, view only their own order history, and update their contact profile.
+- Customers can submit support tickets and track replies; Admin and Staff can review ticket numbers and concerns, respond, and update ticket status. Run `database/support-tickets.sql` in Supabase before using this feature.
 - Role-protected sign-in, customer registration, and administrator account management
 - Product, category, supplier, and customer records
 - Product specifications (size, material, thread, and grade), supplier contact person, customer address, and sales payment method

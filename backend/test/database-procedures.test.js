@@ -7,6 +7,7 @@ const root = path.join(__dirname, '..', '..');
 const sql = fs.readFileSync(path.join(root, 'database', 'data-api-functions.sql'), 'utf8');
 const schema = fs.readFileSync(path.join(root, 'database', 'schema.sql'), 'utf8');
 const activityMigration = fs.readFileSync(path.join(root, 'database', 'add-activity-log.sql'), 'utf8');
+const supportTicketMigration = fs.readFileSync(path.join(root, 'database', 'support-tickets.sql'), 'utf8');
 
 const transactionRoutes = [
   {
@@ -123,4 +124,16 @@ test('products route protects Admin-only purchase_price and orders route blocks 
   assert.match(productsRoute, /Only administrators can set or modify product purchase cost/);
   assert.match(productsRoute, /delete safeProduct\.purchase_price/);
   assert.match(ordersRoute, /Customers cannot apply discounts or custom tax rates/);
+});
+
+test('support tickets are customer-scoped and staff-managed', () => {
+  const supportRoute = fs.readFileSync(path.join(root, 'backend', 'src', 'routes', 'support-tickets.js'), 'utf8');
+  const apiRoutes = fs.readFileSync(path.join(root, 'backend', 'src', 'routes', 'api.js'), 'utf8');
+  assert.match(apiRoutes, /router\.use\(supportTicketRoutes\)/);
+  assert.match(supportRoute, /router\.get\('\/support\/tickets', requireRoles\('Admin', 'Staff', 'Customer'\)/);
+  assert.match(supportRoute, /query = query\.eq\('customer_user_id', req\.user\.id\)/);
+  assert.match(supportRoute, /router\.post\('\/support\/tickets', requireCustomer/);
+  assert.match(supportRoute, /router\.patch\('\/support\/tickets\/:id', requireStaff/);
+  assert.match(supportTicketMigration, /ALTER TABLE public\.support_ticket ENABLE ROW LEVEL SECURITY/);
+  assert.match(supportTicketMigration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.support_ticket TO service_role/);
 });
