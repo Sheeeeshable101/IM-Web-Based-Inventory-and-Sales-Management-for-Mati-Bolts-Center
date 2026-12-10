@@ -126,14 +126,21 @@ test('products route protects Admin-only purchase_price and orders route blocks 
   assert.match(ordersRoute, /Customers cannot apply discounts or custom tax rates/);
 });
 
-test('support tickets are customer-scoped and staff-managed', () => {
+test('support tickets are customer-scoped, support 2-way chat, and enforce workflow & RLS', () => {
   const supportRoute = fs.readFileSync(path.join(root, 'backend', 'src', 'routes', 'support-tickets.js'), 'utf8');
   const apiRoutes = fs.readFileSync(path.join(root, 'backend', 'src', 'routes', 'api.js'), 'utf8');
   assert.match(apiRoutes, /router\.use\(supportTicketRoutes\)/);
   assert.match(supportRoute, /router\.get\('\/support\/tickets', requireRoles\('Admin', 'Staff', 'Customer'\)/);
+  assert.match(supportRoute, /router\.get\('\/support\/tickets\/:id', requireRoles\('Admin', 'Staff', 'Customer'\)/);
   assert.match(supportRoute, /query = query\.eq\('customer_user_id', req\.user\.id\)/);
   assert.match(supportRoute, /router\.post\('\/support\/tickets', requireCustomer/);
+  assert.match(supportRoute, /router\.post\('\/support\/tickets\/:id\/messages', requireRoles\('Admin', 'Staff', 'Customer'\)/);
   assert.match(supportRoute, /router\.patch\('\/support\/tickets\/:id', requireStaff/);
+  assert.match(supportRoute, /Move the ticket to Finished before stashing it as a receipt/);
+  assert.match(supportTicketMigration, /CREATE TABLE IF NOT EXISTS public\.support_ticket_message/);
+  assert.match(supportTicketMigration, /CHECK \(status IN \('Unprocessed', 'Pending', 'Finished', 'Stashed'\)\)/);
   assert.match(supportTicketMigration, /ALTER TABLE public\.support_ticket ENABLE ROW LEVEL SECURITY/);
   assert.match(supportTicketMigration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.support_ticket TO service_role/);
+  assert.match(supportTicketMigration, /ALTER TABLE public\.support_ticket_message ENABLE ROW LEVEL SECURITY/);
+  assert.match(supportTicketMigration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.support_ticket_message TO service_role/);
 });
