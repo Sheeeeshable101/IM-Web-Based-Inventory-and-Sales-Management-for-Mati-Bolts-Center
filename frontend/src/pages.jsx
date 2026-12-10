@@ -3,7 +3,9 @@ import {
   orderInputSchema,
   productInputSchema,
   stockAdjustmentInputSchema,
-  stockInInputSchema
+  stockInInputSchema,
+  supportTicketInputSchema,
+  supportTicketUpdateSchema
 } from '../../shared/schemas.js';
 import { downloadCsv, printView } from './csv-export.js';
 
@@ -1101,6 +1103,142 @@ export function CustomerProfilePage({ api, notify, onProfileNameChange }) {
         <button type="submit" className="button primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
       </form>
     </section>
+  );
+}
+
+export function SupportTicketsPage({ api, notify, user }) {
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useRefresh();
+  const [submitting, setSubmitting] = useState(false);
+  const [updatingTicket, setUpdatingTicket] = useState(null);
+  const isCustomer = user.role === 'Customer';
+  const { data, loading, retry } = useResource(
+    () => api(`/support/tickets?page=${page}&page_size=${pageSize}`),
+    [api, page, refresh],
+    notify
+  );
+
+  async function createTicket(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setSubmitting(true);
+    try {
+      const ticket = parseForm(supportTicketInputSchema, Object.fromEntries(new FormData(form).entries()));
+      const created = await api('/support/tickets', {
+        method: 'POST',
+        body: JSON.stringify(ticket)
+      });
+      form.reset();
+      notify(`Support ticket #${created.ticket_id} submitted.`);
+      setPage(1);
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function updateTicket(event, ticket) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setUpdatingTicket(ticket.ticket_id);
+    try {
+      const update = parseForm(supportTicketUpdateSchema, Object.fromEntries(new FormData(form).entries()));
+      await api(`/support/tickets/${ticket.ticket_id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(update)
+      });
+      notify(`Ticket #${ticket.ticket_id} updated.`);
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      setUpdatingTicket(null);
+    }
+  }
+
+  if (loading) return <Loading label="Loading support tickets…" />;
+  if (!data) return <LoadFailure onRetry={retry} />;
+
+  return (
+    <div className="support-page">
+      {isCustomer && (
+        <section className="panel">
+          <div className="panel-heading">
+            <div><h2>Tell us how we can help</h2><p>Submit your concern and track staff replies using your ticket number.</p></div>
+          </div>
+          <form className="support-ticket-form" onSubmit={createTicket}>
+            <label>Subject<input name="subject" maxLength="120" required /></label>
+            <label>Describe your concern<textarea name="concern" maxLength="4000" rows="5" required /></label>
+            <button type="submit" className="button primary" disabled={submitting}>
+              {submitting ? 'Submitting…' : 'Open support ticket'}
+            </button>
+          </form>
+        </section>
+      )}
+
+      <section>
+        <div className="panel-heading support-list-heading">
+          <div>
+            <h2>{isCustomer ? 'Your tickets' : 'Customer tickets'}</h2>
+            <p>{isCustomer ? 'View the status of your concerns and staff replies.' : 'Review customer concerns and respond to open tickets.'}</p>
+          </div>
+        </div>
+        {!data.items.length ? (
+          <div className="empty-state">{isCustomer ? 'You have not submitted any support tickets.' : 'There are no support tickets yet.'}</div>
+        ) : (
+          <div className="support-ticket-list">
+            {data.items.map((ticket) => (
+              <article className="panel support-ticket-card" key={ticket.ticket_id}>
+                <div className="support-ticket-header">
+                  <div>
+                    <p className="support-ticket-number">Ticket #{ticket.ticket_id}</p>
+                    <h3>{ticket.subject}</h3>
+                    <p className="support-ticket-meta">
+                      {isCustomer ? '' : `${ticket.customer_name} · `}
+                      Submitted {dateTime(ticket.created_at)}
+                    </p>
+                  </div>
+                  <Badge status={ticket.status} />
+                </div>
+                <div className="support-ticket-concern">
+                  <strong>Concern</strong>
+                  <p>{ticket.concern}</p>
+                </div>
+                {ticket.staff_response && (
+                  <div className="support-ticket-response">
+                    <strong>Staff response</strong>
+                    <p>{ticket.staff_response}</p>
+                    {ticket.responded_at && <small>Replied {dateTime(ticket.responded_at)}</small>}
+                  </div>
+                )}
+                {!isCustomer && (
+                  <form className="support-ticket-reply" onSubmit={(event) => updateTicket(event, ticket)}>
+                    <label>
+                      Status
+                      <select name="status" defaultValue={ticket.status}>
+                        <option value="Open">Open</option>
+                        <option value="In Progress">In progress</option>
+                        <option value="Resolved">Resolved</option>
+                      </select>
+                    </label>
+                    <label>
+                      Reply to customer
+                      <textarea name="staff_response" maxLength="4000" rows="3" defaultValue={ticket.staff_response || ''} />
+                    </label>
+                    <button type="submit" className="button primary" disabled={updatingTicket === ticket.ticket_id}>
+                      {updatingTicket === ticket.ticket_id ? 'Saving…' : 'Save update'}
+                    </button>
+                  </form>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+        {data.total > pageSize && <Pagination page={data.page} total={data.total} onPageChange={setPage} label="Support ticket pages" />}
+      </section>
+    </div>
   );
 }
 

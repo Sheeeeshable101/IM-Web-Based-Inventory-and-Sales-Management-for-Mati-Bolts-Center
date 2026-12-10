@@ -1,5 +1,5 @@
 const { requireAuth } = require('../middleware/auth');
-const { requireAdmin, requireStaff, requireStaffMember, requireCustomer } = require('../middleware/roles');
+const { requireAdmin, requireStaff, requireStaffMember, requireCustomer, requireRoles } = require('../middleware/roles');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -76,5 +76,6 @@ module.exports = {
   requireAdmin,
   requireStaff,
   requireStaffMember,
-  requireCustomer
+  requireCustomer,
+  requireRoles
 };

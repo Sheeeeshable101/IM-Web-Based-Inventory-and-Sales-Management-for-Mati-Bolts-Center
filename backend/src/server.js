@@ -17,7 +17,7 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(express.json({ limit: '100kb' }));
 app.use('/api/auth', rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: 5 * 60 * 1000,
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,

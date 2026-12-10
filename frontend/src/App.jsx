@@ -14,6 +14,7 @@ import {
   SalesPage,
   StockInPage,
   StockMovementsPage,
+  SupportTicketsPage,
   SuppliersPage,
   UsersPage
 } from './pages.jsx';
@@ -30,6 +31,7 @@ const employeePages = {
   categories: { title: 'Categories', eyebrow: 'MANAGE', component: CategoriesPage, adminOnly: true },
   suppliers: { title: 'Suppliers', eyebrow: 'MANAGE', component: SuppliersPage },
   customers: { title: 'Customers', eyebrow: 'MANAGE', component: CustomersPage },
+  'support-tickets': { title: 'Support tickets', eyebrow: 'CUSTOMER CARE', component: SupportTicketsPage },
   users: { title: 'Team & access', eyebrow: 'ADMINISTRATION', component: UsersPage, adminOnly: true },
   activity: { title: 'Activity log', eyebrow: 'ADMINISTRATION', component: ActivityPage, adminOnly: true }
 };
@@ -41,6 +43,7 @@ const staffPages = Object.fromEntries(
 const customerPages = {
   shop: { title: 'Shop', eyebrow: 'CUSTOMER', component: CustomerShopPage },
   orders: { title: 'My orders', eyebrow: 'CUSTOMER', component: OrdersPage },
+  'support-tickets': { title: 'Support tickets', eyebrow: 'CUSTOMER CARE', component: SupportTicketsPage },
   profile: { title: 'My profile', eyebrow: 'ACCOUNT', component: CustomerProfilePage }
 };
 
@@ -58,6 +61,7 @@ const employeeNavigation = [
   { page: 'categories', icon: '◫', label: 'Categories', adminOnly: true },
   { page: 'suppliers', icon: '▱', label: 'Suppliers' },
   { page: 'customers', icon: '♙', label: 'Customers' },
+  { page: 'support-tickets', icon: '✉', label: 'Support tickets' },
   { page: 'users', icon: '♧', label: 'Team & access', adminOnly: true },
   { page: 'activity', icon: '◷', label: 'Activity log', adminOnly: true }
 ];
@@ -65,6 +69,7 @@ const employeeNavigation = [
 const customerNavigation = [
   { page: 'shop', icon: '▦', label: 'Shop' },
   { page: 'orders', icon: '≡', label: 'My orders' },
+  { page: 'support-tickets', icon: '✉', label: 'Support' },
   { page: 'profile', icon: '♙', label: 'My profile' }
 ];
 
@@ -288,6 +293,10 @@ function LoginScreen({ onSignIn, onRegister }) {
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     try {
       if (mode === 'register') {
+        const requiredFields = ['name', 'phone', 'email', 'address', 'username', 'password', 'confirmPassword'];
+        if (requiredFields.some((field) => !String(values[field] || '').trim())) {
+          throw new Error('Please fill out all required fields before creating your account.');
+        }
         if (values.password !== values.confirmPassword) {
           throw new Error('Passwords do not match.');
         }
@@ -305,7 +314,7 @@ function LoginScreen({ onSignIn, onRegister }) {
 
   return (
     <div id="login-screen" className="login-screen">
-      <form key={mode} className="login-card" onSubmit={handleSubmit}>
+      <form key={mode} className="login-card" noValidate onSubmit={handleSubmit}>
         <div className="brand-mark">MB</div>
         <p className="eyebrow">MATI BOLTS CENTER</p>
         <h1>{mode === 'register' ? 'Create customer account' : 'Welcome back'}</h1>
@@ -313,9 +322,9 @@ function LoginScreen({ onSignIn, onRegister }) {
         {mode === 'register' && (
           <>
             <label>Full name<input name="name" autoComplete="name" maxLength="120" required /></label>
-            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" /></label>
-            <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" /></label>
-            <label>Address<textarea name="address" maxLength="200" /></label>
+            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" required /></label>
+            <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" required /></label>
+            <label>Address<textarea name="address" maxLength="200" required /></label>
           </>
         )}
         <label>Username<input name="username" autoComplete="username" autoCapitalize="none" required /></label>

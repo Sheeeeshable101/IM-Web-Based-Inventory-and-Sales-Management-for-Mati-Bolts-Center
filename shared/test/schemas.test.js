@@ -6,7 +6,9 @@ import {
   productInputSchema,
   productSearchInputSchema,
   stockAdjustmentInputSchema,
-  stockInInputSchema
+  stockInInputSchema,
+  supportTicketInputSchema,
+  supportTicketUpdateSchema
 } from '../schemas.js';
 
 test('order schema accepts quantities, discounts, and tax rates while rejecting client-supplied prices or totals', () => {
@@ -111,14 +113,67 @@ test('registration enforces password and username rules; product search bounds p
     name: 'Staff',
     username: 'valid.user',
     password: 'a-secure-password',
-    email: ''
+    phone: '09123456789',
+    email: 'staff@example.com',
+    address: 'Mati City'
   }).success, true);
   assert.equal(customerRegistrationInputSchema.safeParse({
     name: 'Staff',
     username: 'bad name',
     password: 'short',
+    phone: '09123456789',
+    email: 'staff@example.com',
+    address: 'Mati City'
+  }).success, false);
+  const completeRegistration = {
+    name: 'Staff',
+    username: 'valid.user',
+    password: 'a-secure-password',
+    phone: '09123456789',
+    email: 'staff@example.com',
+    address: 'Mati City'
+  };
+  for (const field of ['name', 'phone', 'email', 'address', 'username', 'password']) {
+    const incomplete = { ...completeRegistration };
+    delete incomplete[field];
+    assert.equal(customerRegistrationInputSchema.safeParse(incomplete).success, false, `${field} is required`);
+  }
+  assert.equal(customerRegistrationInputSchema.safeParse({
+    ...completeRegistration,
+    phone: '   '
+  }).success, false);
+  assert.equal(customerRegistrationInputSchema.safeParse({
+    ...completeRegistration,
     email: ''
   }).success, false);
   assert.equal(productSearchInputSchema.safeParse({ page: '0' }).success, false);
   assert.equal(productSearchInputSchema.parse({ page: '2', include_inactive: '1' }).include_inactive, '1');
+});
+
+test('support ticket schemas validate concerns, replies, and allowed statuses', () => {
+  assert.deepEqual(supportTicketInputSchema.parse({
+    subject: '  Order question ',
+    concern: '  I need help with my order. '
+  }), {
+    subject: 'Order question',
+    concern: 'I need help with my order.'
+  });
+  assert.equal(supportTicketInputSchema.safeParse({ subject: ' ', concern: 'Question' }).success, false);
+  assert.equal(supportTicketInputSchema.safeParse({
+    subject: 'Question',
+    concern: 'x'.repeat(4001)
+  }).success, false);
+
+  assert.deepEqual(supportTicketUpdateSchema.parse({
+    status: 'In Progress',
+    staff_response: '  We are checking this for you. '
+  }), {
+    status: 'In Progress',
+    staff_response: 'We are checking this for you.'
+  });
+  assert.equal(supportTicketUpdateSchema.parse({ status: 'Resolved', staff_response: '' }).staff_response, null);
+  assert.equal(supportTicketUpdateSchema.safeParse({
+    status: 'Invalid',
+    staff_response: 'Reply'
+  }).success, false);
 });
