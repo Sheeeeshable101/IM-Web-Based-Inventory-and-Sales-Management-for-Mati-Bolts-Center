@@ -7,6 +7,9 @@
   .miro-column { min-height: auto; }
   .customer-support-shell { grid-template-columns: 1fr; }
   .customer-ticket-list-panel, .customer-ticket-detail-panel { max-height: none; }
+  .shop-workspace { grid-template-columns: 1fr; }
+  .shop-cart-panel { position: static; max-height: none; }
+  .shop-mobile-cart-bar { display: flex; }
 }
 
 @media (max-width: 720px) {
@@ -35,6 +38,10 @@
   .ticket-pipeline-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ticket-receipt-meta-grid { grid-template-columns: 1fr; }
   .flow-hint { margin-left: 0; width: 100%; }
+  .shop-product-grid { grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); }
+  .quickview-specs-grid { grid-template-columns: 1fr; }
+  .shop-hero-stats { width: 100%; }
+  .shop-hero-stats > div { flex: 1; }
 }
 
 @media (max-width: 420px) {

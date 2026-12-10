@@ -6,6 +6,7 @@ import {
   stockInInputSchema
 } from '../../shared/schemas.js';
 export { SupportTicketsPage } from './SupportTicketsPage.jsx';
+export { CustomerShopPage } from './CustomerShopPage.jsx';
 import { downloadCsv, printView } from './csv-export.js';
 
 const pageSize = 25;
@@ -948,119 +949,6 @@ export function AttendancePage({ api, user, notify, openForm }) {
           ))}
           empty={isAdmin ? 'No staff attendance has been recorded.' : 'You have no attendance records yet.'}
         />
-      </section>
-    </>
-  );
-}
-
-export function CustomerShopPage({ api, notify, setPage }) {
-  const [query, setQuery] = useState('');
-  const [catalogPage, setCatalogPage] = useState(1);
-  const [cart, setCart] = useState([]);
-  const [submitting, setSubmitting] = useState(false);
-  const debouncedQuery = useDebouncedValue(query);
-  const { data: productPage, loading, retry } = useResource(() => {
-    const params = new URLSearchParams({
-      page: String(catalogPage),
-      page_size: String(pageSize),
-      q: debouncedQuery
-    });
-    return api(`/products?${params}`);
-  }, [api, catalogPage, debouncedQuery], notify);
-
-  if (loading) return <Loading />;
-  if (!productPage) return <LoadFailure onRetry={retry} />;
-
-  function addToCart(product) {
-    setCart((items) => {
-      const current = items.find((item) => item.id === product.id);
-      return current
-        ? items.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
-        : [...items, { ...product, quantity: 1 }];
-    });
-  }
-
-  function changeQuantity(productId, rawValue) {
-    const quantity = Number(rawValue);
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      notify('Quantity must be a positive whole number.', true);
-      return;
-    }
-    setCart((items) => items.map((item) => item.id === productId ? { ...item, quantity } : item));
-  }
-
-  async function placeOrder() {
-    if (!cart.length) {
-      notify('Add at least one product to your cart.', true);
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const order = await api('/orders', {
-        method: 'POST',
-        body: JSON.stringify(parseForm(orderInputSchema, {
-          items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity }))
-        }))
-      });
-      setCart([]);
-      notify(`Order #${order.id} placed. Staff will process it shortly.`);
-      setPage('orders');
-    } catch (error) {
-      notify(error.message, true);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const total = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
-  return (
-    <>
-      <div className="panel-heading customer-intro">
-        <div><h2>Browse products</h2><p>Available products are shown below. Your order will be sent to the store for processing.</p></div>
-      </div>
-      <div className="toolbar">
-        <input type="search" placeholder="Search products" value={query} onChange={(event) => { setQuery(event.target.value); setCatalogPage(1); }} />
-      </div>
-      <Table
-        headers={['Product', 'Category', 'Size / material / thread / grade', 'Price', 'Availability', 'Action']}
-        rows={productPage.items.map((product) => (
-          <tr key={product.id}>
-            <td>
-              <strong>{product.name}</strong><small className="muted"> {product.sku}</small>
-              {product.description && <small className="muted table-subtext">{product.description}</small>}
-            </td>
-            <td>{product.category_name || '—'}</td>
-            <td>{[product.size, product.material, product.thread_type, product.grade_type].filter(Boolean).join(' · ') || '—'}</td>
-            <td>{money(product.price)}</td>
-            <td><Badge status="In stock" /></td>
-            <td><button type="button" className="button secondary" onClick={() => addToCart(product)}>Add to cart</button></td>
-          </tr>
-        ))}
-        empty="No products are currently available."
-      />
-      <Pagination page={productPage.page} total={productPage.total} onPageChange={setCatalogPage} />
-      <section className="panel customer-cart">
-        <div className="panel-heading"><div><h2>Your cart</h2><p>Orders are created as pending and processed by staff.</p></div></div>
-        {cart.map((item) => (
-          <div className="cart-item" key={item.id}>
-            <div><strong>{item.name}</strong><small>{money(item.price)} each</small></div>
-            <input
-              className="cart-qty"
-              type="number"
-              min="1"
-              value={item.quantity}
-              aria-label={`Quantity for ${item.name}`}
-              onChange={(event) => changeQuantity(item.id, event.target.value)}
-            />
-            <strong>{money(Number(item.price) * item.quantity)}</strong>
-            <button type="button" className="icon-button" aria-label={`Remove ${item.name}`} onClick={() => setCart((items) => items.filter((row) => row.id !== item.id))}>×</button>
-          </div>
-        ))}
-        {!cart.length && <div className="empty-state">Your cart is empty.</div>}
-        <div className="total-line"><span>Total</span><strong>{money(total)}</strong></div>
-        <button type="button" className="button primary wide" disabled={!cart.length || submitting} onClick={placeOrder}>
-          {submitting ? 'Placing order…' : 'Place order'}
-        </button>
       </section>
     </>
   );
