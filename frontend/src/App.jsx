@@ -114,6 +114,8 @@ function App() {
     : (session?.user.role === 'Staff' ? staffNavigation : adminNavigation);
   const [toastMessage, setToastMessage] = useState(null);
   const [dialog, setDialog] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const notify = useCallback((message, error = false) => {
     setToastMessage({ message, error });
@@ -152,6 +154,7 @@ function App() {
 
   const signOut = useCallback(() => {
     clearStoredSession();
+    setLogoutConfirmOpen(false);
     setSession(null);
     setPage('dashboard');
   }, []);
@@ -225,22 +228,61 @@ function App() {
                 data-page={item.page}
                 className={`nav-link${page === item.page ? ' active' : ''}`}
                 aria-current={page === item.page ? 'page' : undefined}
-                onClick={() => setPage(item.page)}
+                onClick={() => { setPage(item.page); setLogoutConfirmOpen(false); }}
               >
                 <span aria-hidden="true">{item.icon}</span>{item.label}
               </button>
             );
           })}
-          <button type="button" className="nav-link" onClick={signOut}>
+          <button
+            type="button"
+            className={`nav-link nav-logout-trigger${logoutConfirmOpen ? ' active' : ''}`}
+            aria-expanded={logoutConfirmOpen}
+            onClick={() => setLogoutConfirmOpen((open) => !open)}
+          >
             <span aria-hidden="true">↗</span>Log out
           </button>
         </nav>
-        <div className="sidebar-footer">
-          <div className="avatar">{session.user.name.slice(0, 1).toUpperCase()}</div>
-          <div className="user-summary">
-            <strong>{session.user.name}</strong>
-            <small>{session.user.role}</small>
-          </div>
+
+        <div className="sidebar-account-area">
+          {logoutConfirmOpen && (
+            <div className="sidebar-logout-popover" role="region" aria-label="Confirm log out">
+              <p className="sidebar-logout-kicker">END SESSION</p>
+              <strong>Are you sure?</strong>
+              <p className="sidebar-logout-sub">Sign out of {session.user.name}’s account.</p>
+              <div className="sidebar-logout-actions">
+                <button
+                  type="button"
+                  className="sidebar-logout-confirm"
+                  onClick={signOut}
+                >
+                  Log out
+                </button>
+                <button
+                  type="button"
+                  className="sidebar-logout-cancel"
+                  onClick={() => setLogoutConfirmOpen(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={`sidebar-footer sidebar-account-btn${logoutConfirmOpen ? ' is-open' : ''}`}
+            aria-expanded={logoutConfirmOpen}
+            onClick={() => setLogoutConfirmOpen((open) => !open)}
+            title="Account & log out"
+          >
+            <div className="avatar">{session.user.name.slice(0, 1).toUpperCase()}</div>
+            <div className="user-summary">
+              <strong>{session.user.name}</strong>
+              <small>{session.user.role}</small>
+            </div>
+            <span className="sidebar-account-caret" aria-hidden="true">{logoutConfirmOpen ? '▾' : '▴'}</span>
+          </button>
         </div>
       </aside>
 
@@ -265,8 +307,10 @@ function App() {
             notify={notify}
             setPage={setPage}
             onProfileNameChange={updateSessionName}
+            onSignOut={signOut}
             openForm={(title, fields, onSubmit) => setDialog({ type: 'form', title, fields, onSubmit })}
             openInfo={(title, content) => setDialog({ type: 'info', title, content })}
+            openConfirm={(options) => setConfirmDialog(options)}
           />
         </section>
       </main>
@@ -277,6 +321,7 @@ function App() {
         </div>
       )}
       <RecordDialog dialog={dialog} onClose={() => setDialog(null)} />
+      <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>
   );
 }
@@ -407,6 +452,110 @@ function RecordDialog({ dialog, onClose }) {
             </div>
           )}
         </form>
+      )}
+    </dialog>
+  );
+}
+
+function ConfirmDialog({ dialog, onClose }) {
+  const dialogRef = useRef(null);
+  const cancelButtonRef = useRef(null);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setError('');
+    setSubmitting(false);
+    const node = dialogRef.current;
+    if (dialog && node && !node.open) {
+      node.showModal();
+      cancelButtonRef.current?.focus();
+    }
+    if (!dialog && node?.open) node.close();
+  }, [dialog]);
+
+  async function handleConfirm() {
+    if (!dialog?.onConfirm || submitting) return;
+    setError('');
+    setSubmitting(true);
+    try {
+      await dialog.onConfirm();
+      dialogRef.current?.close();
+    } catch (confirmError) {
+      setError(confirmError.message || 'Action failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="record-dialog confirm-warning-dialog"
+      aria-labelledby="confirm-dialog-title"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === dialogRef.current && !submitting) dialogRef.current.close();
+      }}
+    >
+      {dialog && (
+        <div className="confirm-dialog-body">
+          <div className="confirm-dialog-header">
+            <span className="confirm-warning-icon" aria-hidden="true">⚠</span>
+            <div>
+              <p className="eyebrow confirm-warning-eyebrow">{dialog.eyebrow || 'WARNING · PERMANENT ACTION'}</p>
+              <h2 id="confirm-dialog-title">{dialog.title}</h2>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              disabled={submitting}
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Close warning dialog"
+            >
+              ×
+            </button>
+          </div>
+
+          {dialog.targetSummary && (
+            <div className="confirm-target-box">
+              <strong>{dialog.targetSummary.name}</strong>
+              {dialog.targetSummary.meta && <small>{dialog.targetSummary.meta}</small>}
+            </div>
+          )}
+
+          {dialog.message && <p className="confirm-dialog-message">{dialog.message}</p>}
+
+          {Array.isArray(dialog.details) && dialog.details.length > 0 && (
+            <ul className="confirm-warning-list">
+              {dialog.details.map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          )}
+
+          <p className="confirm-read-hint">Read carefully before proceeding — buttons are intentionally swapped to prevent accidental deletion.</p>
+
+          {error && <p className="error-message" role="alert">{error}</p>}
+
+          <div className="confirm-swapped-actions">
+            <button
+              type="button"
+              className="button confirm-delete-white"
+              disabled={submitting}
+              onClick={handleConfirm}
+            >
+              {submitting ? 'Deleting…' : (dialog.confirmLabel || 'Delete')}
+            </button>
+            <button
+              ref={cancelButtonRef}
+              type="button"
+              className="button confirm-cancel-red"
+              disabled={submitting}
+              onClick={() => dialogRef.current?.close()}
+            >
+              {dialog.cancelLabel || 'Cancel'}
+            </button>
+          </div>
+        </div>
       )}
     </dialog>
   );

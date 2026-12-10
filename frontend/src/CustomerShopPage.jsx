@@ -27,6 +27,12 @@ function cartStorageKey(userId) {
   return `mati_bolts_cart_${userId || 'guest'}`;
 }
 
+function generatePaymentRef(method) {
+  const prefix = method === 'GCash' ? 'MBC-GC' : 'MBC-BT';
+  const suffix = String(Math.floor(100000 + Math.random() * 900000));
+  return `${prefix}-${suffix}`;
+}
+
 function readSavedCart(userId) {
   try {
     const raw = localStorage.getItem(cartStorageKey(userId));
@@ -103,13 +109,17 @@ export function CustomerShopPage({ api, user, notify, setPage }) {
   const [profileActionNeeded, setProfileActionNeeded] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [paymentPass, setPaymentPass] = useState(null);
+  const [paymentError, setPaymentError] = useState('');
 
   const cartPanelRef = useRef(null);
 
   // Persist cart per customer account so switching tabs never loses selections.
   useEffect(() => {
     try {
-      localStorage.setItem(cartStorageKey(user?.id), JSON.stringify(cart));
+      const key = cartStorageKey(user?.id);
+      if (cart.length === 0) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(cart));
     } catch {
       // Ignore storage quota errors.
     }
@@ -222,6 +232,15 @@ export function CustomerShopPage({ api, user, notify, setPage }) {
     setCart((items) => items.filter((item) => item.id !== productId));
   }
 
+  function clearCart() {
+    setCart([]);
+    try {
+      localStorage.removeItem(cartStorageKey(user?.id));
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
   function clearFilters() {
     setQuery('');
     setDebouncedQuery('');
@@ -230,22 +249,42 @@ export function CustomerShopPage({ api, user, notify, setPage }) {
     setCatalogPage(1);
   }
 
-  async function placeOrder() {
+  function handleCheckoutClick() {
+    if (!cart.length) {
+      notify('Add at least one product to your cart.', true);
+      return;
+    }
+    setPaymentError('');
+    setProfileActionNeeded(false);
+    if (paymentMethod === 'GCash' || paymentMethod === 'Bank transfer') {
+      setPaymentPass({
+        method: paymentMethod,
+        reference: generatePaymentRef(paymentMethod),
+        createdAt: new Date().toISOString()
+      });
+      return;
+    }
+    submitOrder();
+  }
+
+  async function submitOrder(methodOverride = paymentMethod) {
     if (!cart.length) {
       notify('Add at least one product to your cart.', true);
       return;
     }
     setSubmitting(true);
+    setPaymentError('');
     setProfileActionNeeded(false);
     try {
       const order = await api('/orders', {
         method: 'POST',
         body: JSON.stringify(parseForm(orderInputSchema, {
-          payment_method: paymentMethod,
+          payment_method: methodOverride,
           items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity }))
         }))
       });
-      setCart([]);
+      clearCart();
+      setPaymentPass(null);
       setMobileCartOpen(false);
       notify(`Order #${order.id} placed! Staff will process it shortly.`);
       setPage('orders');
@@ -253,6 +292,7 @@ export function CustomerShopPage({ api, user, notify, setPage }) {
       if (/contact|phone|email|address|profile/i.test(error.message)) {
         setProfileActionNeeded(true);
       }
+      setPaymentError(error.message);
       notify(error.message, true);
     } finally {
       setSubmitting(false);
@@ -535,33 +575,42 @@ export function CustomerShopPage({ api, user, notify, setPage }) {
 
         <aside
           ref={cartPanelRef}
-          className={`panel shop-cart-panel${mobileCartOpen ? ' is-open' : ''}`}
+          className={`shop-cart-panel ticket-surface${mobileCartOpen ? ' is-open' : ''}`}
           aria-label="Your order cart"
         >
-          <div className="shop-cart-header">
-            <div>
-              <h2>Order cart</h2>
-              <p>{cart.length ? `${cart.length} product${cart.length === 1 ? '' : 's'} · ${totalUnits} unit${totalUnits === 1 ? '' : 's'}` : 'Ready when you are'}</p>
-            </div>
-            <div className="shop-cart-header-actions">
-              {cart.length > 0 && (
+          <div className="shop-cart-stub-top">
+            <div className="shop-cart-header">
+              <div>
+                <p className="ticket-stub-kicker">ORDER TICKET · LIVE CART</p>
+                <h2>Order summary</h2>
+                <p>{cart.length ? `${cart.length} product${cart.length === 1 ? '' : 's'} · ${totalUnits} unit${totalUnits === 1 ? '' : 's'}` : 'Ready when you are'}</p>
+              </div>
+              <div className="shop-cart-header-actions">
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    className="shop-cart-clear-stub"
+                    onClick={clearCart}
+                  >
+                    Clear
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="shop-clear-link"
-                  onClick={() => setCart([])}
+                  className="icon-button shop-cart-close-mobile"
+                  aria-label="Close cart"
+                  onClick={() => setMobileCartOpen(false)}
                 >
-                  Clear
+                  ×
                 </button>
-              )}
-              <button
-                type="button"
-                className="icon-button shop-cart-close-mobile"
-                aria-label="Close cart"
-                onClick={() => setMobileCartOpen(false)}
-              >
-                ×
-              </button>
+              </div>
             </div>
+          </div>
+
+          <div className="ticket-perforation" aria-hidden="true">
+            <span className="ticket-notch left" />
+            <span className="ticket-tear-line" />
+            <span className="ticket-notch right" />
           </div>
 
           {!cart.length ? (
@@ -666,12 +715,20 @@ export function CustomerShopPage({ api, user, notify, setPage }) {
                   type="button"
                   className="button primary wide shop-checkout-btn"
                   disabled={submitting}
-                  onClick={placeOrder}
+                  onClick={handleCheckoutClick}
                 >
-                  {submitting ? 'Placing order…' : `Place order · ${money(totalAmount)}`}
+                  {submitting
+                    ? 'Placing order…'
+                    : paymentMethod === 'GCash'
+                      ? `Proceed to GCash · ${money(totalAmount)}`
+                      : paymentMethod === 'Bank transfer'
+                        ? `Proceed to Bank transfer · ${money(totalAmount)}`
+                        : `Place order · ${money(totalAmount)}`}
                 </button>
                 <p className="shop-checkout-note">
-                  Orders are submitted as <b>Pending</b> and confirmed by Mati Bolts Center staff.
+                  {paymentMethod === 'Cash'
+                    ? <>Orders are submitted as <b>Pending</b> and confirmed by Mati Bolts Center staff.</>
+                    : <>A sleek payment pass with QR code will open before your order is placed.</>}
                 </p>
               </div>
             </>
@@ -707,6 +764,30 @@ export function CustomerShopPage({ api, user, notify, setPage }) {
             setQuickViewProduct(null);
           }}
           onClose={() => setQuickViewProduct(null)}
+        />
+      )}
+
+      {paymentPass && (
+        <PaymentPassModal
+          pass={paymentPass}
+          customerName={user?.name || 'Customer'}
+          items={cart}
+          totalUnits={totalUnits}
+          totalAmount={totalAmount}
+          submitting={submitting}
+          error={paymentError}
+          profileActionNeeded={profileActionNeeded}
+          onOpenProfile={() => {
+            setPaymentPass(null);
+            setPage('profile');
+          }}
+          onFinish={() => submitOrder(paymentPass.method)}
+          onClose={() => {
+            if (!submitting) {
+              setPaymentPass(null);
+              setPaymentError('');
+            }
+          }}
         />
       )}
     </div>
@@ -841,6 +922,302 @@ function ProductQuickViewModal({ product, inCartQty, onAdd, onClose }) {
             </div>
           </div>
         </div>
+      </div>
+    </dialog>
+  );
+}
+
+function PlaceholderQrSvg({ method }) {
+  const isGcash = method === 'GCash';
+  const accent = isGcash ? '#007DFE' : '#123044';
+  const modules = [
+    // Deterministic crisp QR-style matrix modules (avoiding finder corners & center badge)
+    [8, 1], [10, 1], [12, 1], [14, 1],
+    [9, 2], [11, 2], [13, 2],
+    [8, 3], [11, 3], [14, 3],
+    [9, 4], [10, 4], [12, 4], [13, 4],
+    [8, 5], [12, 5], [14, 5],
+    [8, 6], [10, 6], [13, 6],
+    [1, 8], [3, 8], [5, 8], [7, 8], [15, 8], [17, 8], [20, 8], [21, 8],
+    [2, 9], [4, 9], [6, 9], [16, 9], [18, 9], [19, 9],
+    [1, 10], [4, 10], [5, 10], [7, 10], [15, 10], [17, 10], [20, 10],
+    [2, 11], [3, 11], [6, 11], [16, 11], [19, 11], [21, 11],
+    [1, 12], [5, 12], [7, 12], [15, 12], [18, 12], [20, 12],
+    [3, 13], [4, 13], [6, 13], [16, 13], [17, 13], [21, 13],
+    [1, 14], [2, 14], [5, 14], [15, 14], [19, 14], [20, 14],
+    [8, 15], [10, 15], [13, 15], [15, 15], [18, 15], [21, 15],
+    [9, 16], [12, 16], [14, 16], [16, 16], [19, 16],
+    [8, 17], [11, 17], [13, 17], [17, 17], [20, 17], [21, 17],
+    [9, 18], [10, 18], [14, 18], [15, 18], [18, 18],
+    [8, 19], [12, 19], [13, 19], [16, 19], [19, 19], [20, 19],
+    [9, 20], [11, 20], [15, 20], [17, 20], [21, 20],
+    [8, 21], [10, 21], [12, 21], [14, 21], [18, 21], [20, 21]
+  ];
+
+  return (
+    <svg viewBox="0 0 230 230" width="176" height="176" className="payment-qr-svg" role="img" aria-label={`${method} QR code placeholder`}>
+      <rect x="0" y="0" width="230" height="230" rx="10" fill="#ffffff" />
+      {/* Top-left finder */}
+      <rect x="10" y="10" width="60" height="60" rx="8" fill="none" stroke="#152b3d" strokeWidth="8" />
+      <rect x="26" y="26" width="28" height="28" rx="4" fill={accent} />
+      {/* Top-right finder */}
+      <rect x="160" y="10" width="60" height="60" rx="8" fill="none" stroke="#152b3d" strokeWidth="8" />
+      <rect x="176" y="26" width="28" height="28" rx="4" fill={accent} />
+      {/* Bottom-left finder */}
+      <rect x="10" y="160" width="60" height="60" rx="8" fill="none" stroke="#152b3d" strokeWidth="8" />
+      <rect x="26" y="176" width="28" height="28" rx="4" fill={accent} />
+
+      {modules.map(([col, row]) => (
+        <rect
+          key={`${col}-${row}`}
+          x={10 + col * 9.5}
+          y={10 + row * 9.5}
+          width="7.4"
+          height="7.4"
+          rx="1.8"
+          fill="#152b3d"
+        />
+      ))}
+
+      {/* Center channel seal */}
+      <rect x="88" y="88" width="54" height="54" rx="12" fill="#ffffff" stroke={accent} strokeWidth="2.5" />
+      <text
+        x="115"
+        y="121"
+        textAnchor="middle"
+        fill={accent}
+        fontSize="16"
+        fontWeight="800"
+        fontFamily="Segoe UI, Arial, sans-serif"
+      >
+        {isGcash ? 'GCash' : 'QR Ph'}
+      </text>
+    </svg>
+  );
+}
+
+function PaymentPassModal({
+  pass,
+  customerName,
+  items,
+  totalUnits,
+  totalAmount,
+  submitting,
+  error,
+  profileActionNeeded,
+  onOpenProfile,
+  onFinish,
+  onClose
+}) {
+  const dialogRef = useRef(null);
+  const [copiedField, setCopiedField] = useState('');
+
+  useEffect(() => {
+    const node = dialogRef.current;
+    if (node && !node.open) node.showModal();
+  }, []);
+
+  const isGcash = pass.method === 'GCash';
+  const slug = isGcash ? 'gcash' : 'bank-transfer';
+  const transactionLink = `https://pay.matibolts.ph/${slug}/${pass.reference}`;
+  const accountLabel = isGcash ? 'GCash number' : 'Bank account';
+  const accountValue = isGcash ? '0917 840 4820' : 'BDO · 0048-2910-4412';
+  const customerCode = String(customerName || 'YOU')
+    .trim()
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 3)
+    .toUpperCase() || 'YOU';
+
+  async function copyText(field, value) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField((current) => (current === field ? '' : current)), 1800);
+    } catch {
+      setCopiedField('');
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="payment-pass-dialog"
+      aria-labelledby="payment-pass-title"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === dialogRef.current && !submitting) dialogRef.current.close();
+      }}
+    >
+      <div className={`payment-pass-card${isGcash ? ' is-gcash' : ' is-bank'}`}>
+        {/* Boarding-pass / receipt top stub */}
+        <header className="payment-pass-top">
+          <div className="payment-pass-bar">
+            <span className="payment-pass-badge">
+              {isGcash ? 'GCASH · E-WALLET PASS' : 'BANK TRANSFER · PAYMENT PASS'}
+            </span>
+            <div className="payment-pass-bar-right">
+              <span className="payment-pass-ref">{pass.reference}</span>
+              <button
+                type="button"
+                className="payment-pass-close"
+                disabled={submitting}
+                aria-label="Close payment pass"
+                onClick={() => dialogRef.current?.close()}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <div className="payment-pass-route">
+            <div className="pass-endpoint">
+              <small>SENDER</small>
+              <strong>{customerCode}</strong>
+              <span>{customerName}</span>
+            </div>
+
+            <div className="pass-route-track" aria-hidden="true">
+              <span className="pass-route-dot" />
+              <span className="pass-route-line" />
+              <span className="pass-route-pill">{isGcash ? 'GCASH' : 'BANK'}</span>
+              <span className="pass-route-line" />
+              <span className="pass-route-arrow">▸</span>
+            </div>
+
+            <div className="pass-endpoint align-right">
+              <small>MERCHANT</small>
+              <strong>MBC</strong>
+              <span>Mati Bolts Center</span>
+            </div>
+          </div>
+
+          <div className="payment-pass-meta-strip">
+            <div>
+              <small>METHOD</small>
+              <strong id="payment-pass-title">{pass.method}</strong>
+            </div>
+            <div>
+              <small>ITEMS</small>
+              <strong>{totalUnits} {totalUnits === 1 ? 'unit' : 'units'}</strong>
+            </div>
+            <div className="align-right">
+              <small>AMOUNT DUE</small>
+              <strong className="pass-amount">{money(totalAmount)}</strong>
+            </div>
+          </div>
+        </header>
+
+        {/* Perforated ticket tear line */}
+        <div className="payment-pass-perforation" aria-hidden="true">
+          <span className="pass-notch left" />
+          <span className="pass-tear-line" />
+          <span className="pass-notch right" />
+        </div>
+
+        {/* QR scan & transaction link section */}
+        <div className="payment-pass-body">
+          <div className="payment-qr-stage">
+            <div className="payment-qr-frame">
+              <span className="qr-corner tl" aria-hidden="true" />
+              <span className="qr-corner tr" aria-hidden="true" />
+              <span className="qr-corner bl" aria-hidden="true" />
+              <span className="qr-corner br" aria-hidden="true" />
+              <PlaceholderQrSvg method={pass.method} />
+            </div>
+            <p className="payment-qr-caption">
+              {isGcash
+                ? 'Scan QR placeholder using the GCash app to pay'
+                : 'Scan QR Ph placeholder using your mobile banking app'}
+            </p>
+          </div>
+
+          <div className="payment-pass-details">
+            <div className="payment-detail-row">
+              <div>
+                <small>TRANSACTION LINK</small>
+                <span className="payment-link-text">{transactionLink}</span>
+              </div>
+              <button
+                type="button"
+                className="payment-copy-btn"
+                onClick={() => copyText('link', transactionLink)}
+              >
+                {copiedField === 'link' ? 'Copied ✓' : 'Copy'}
+              </button>
+            </div>
+
+            <div className="payment-detail-row">
+              <div>
+                <small>{accountLabel.toUpperCase()} (PLACEHOLDER)</small>
+                <span className="payment-account-text">{accountValue} · Mati Bolts Center</span>
+              </div>
+              <button
+                type="button"
+                className="payment-copy-btn"
+                onClick={() => copyText('account', accountValue)}
+              >
+                {copiedField === 'account' ? 'Copied ✓' : 'Copy'}
+              </button>
+            </div>
+          </div>
+
+          <div className="payment-pass-receipt-list" aria-label="Order items summary">
+            {items.map((item) => (
+              <div key={item.id} className="payment-pass-item-line">
+                <span>{item.quantity} × {item.name}</span>
+                <strong>{money(Number(item.price) * item.quantity)}</strong>
+              </div>
+            ))}
+          </div>
+
+          {error && (
+            <div className="payment-pass-error" role="alert">
+              <span>{error}</span>
+              {profileActionNeeded && (
+                <button
+                  type="button"
+                  className="button secondary miro-card-btn"
+                  onClick={onOpenProfile}
+                >
+                  Open My Profile
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Bottom tear line & finish stub */}
+        <div className="payment-pass-perforation subtle" aria-hidden="true">
+          <span className="pass-notch left" />
+          <span className="pass-tear-line" />
+          <span className="pass-notch right" />
+        </div>
+
+        <footer className="payment-pass-footer">
+          <p className="payment-pass-note">
+            Once your {pass.method} transfer is complete, click <b>Finish</b> to place your order and clear your cart.
+          </p>
+          <div className="payment-pass-actions">
+            <button
+              type="button"
+              className="button secondary"
+              disabled={submitting}
+              onClick={() => dialogRef.current?.close()}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={`button primary payment-finish-btn${isGcash ? ' is-gcash' : ' is-bank'}`}
+              disabled={submitting}
+              onClick={onFinish}
+            >
+              {submitting ? 'Placing order…' : 'Finish & place order'}
+            </button>
+          </div>
+        </footer>
       </div>
     </dialog>
   );

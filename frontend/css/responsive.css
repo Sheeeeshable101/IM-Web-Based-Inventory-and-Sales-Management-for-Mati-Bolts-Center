@@ -18,7 +18,10 @@
   #navigation { display: flex; overflow: auto; gap: 4px; padding-bottom: 2px; }
   .nav-caption { display: none; }
   .nav-link { min-width: max-content; min-height: 36px; padding: 0 10px; font-size: 11px; }
+  .nav-logout-trigger { display: inline-flex; }
   .sidebar-footer { display: none; }
+  .sidebar-account-area { margin-top: 6px; padding-top: 0; }
+  .sidebar-logout-popover { margin-bottom: 0; }
   .main-content { margin: 0; padding: 23px 15px 35px; }
   .topbar { align-items: center; margin: -23px -15px 20px; padding: 10px 15px; }
   .topbar-actions { gap: 8px; }
@@ -42,6 +45,8 @@
   .quickview-specs-grid { grid-template-columns: 1fr; }
   .shop-hero-stats { width: 100%; }
   .shop-hero-stats > div { flex: 1; }
+  .profile-pass-meta-strip { grid-template-columns: 1fr; }
+  .order-ticket-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 420px) {

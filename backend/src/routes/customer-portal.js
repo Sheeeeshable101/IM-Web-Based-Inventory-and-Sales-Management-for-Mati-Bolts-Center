@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { HttpError, wrap, requireFields, requireCustomer } = require('./common');
+const { HttpError, wrap, requireFields, requireCustomer, deleteUserAccountWithCleanup } = require('./common');
 
 const router = express.Router();
 
@@ -36,6 +36,34 @@ router.put('/customer/profile', requireCustomer, wrap(async (req, res) => {
     p_address: address
   }));
   res.json({ ...profile, username: req.user.username });
+}));
+
+router.delete('/customer/profile', requireCustomer, wrap(async (req, res) => {
+  const admins = await db.execute(db.client
+    .from('user')
+    .select('user_id')
+    .eq('role', 'Admin')
+    .order('active', { ascending: false })
+    .order('user_id', { ascending: true })
+    .limit(1));
+  const fallbackAdminId = admins?.[0]?.user_id;
+  if (!fallbackAdminId) {
+    throw new HttpError(500, 'Cannot archive order history because no administrator account exists.');
+  }
+
+  const deleted = await deleteUserAccountWithCleanup(db, req.user.id, fallbackAdminId);
+  if (!deleted) throw new HttpError(404, 'Account not found.');
+
+  const customerId = deleted.customer_id || req.user.customer_id;
+  if (customerId) {
+    await db.execute(db.client
+      .from('customer')
+      .delete()
+      .eq('customer_id', customerId));
+  }
+
+  res.locals.auditRecordId = req.user.id;
+  res.status(204).end();
 }));
 
 module.exports = router;

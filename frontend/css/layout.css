@@ -11,7 +11,30 @@
 .nav-link span { width: 18px; color: #a9bac5; text-align: center; font-size: 15px; }
 .nav-link:hover, .nav-link.active { color: #fff; background: var(--navy-soft); }
 .nav-link.active span { color: #f4ad70; }
-.sidebar-footer { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 13px 4px 2px; border-top: 1px solid #2d4859; }
+.sidebar-account-area { position: relative; margin-top: auto; padding-top: 10px; }
+.sidebar-footer { display: flex; align-items: center; gap: 10px; padding: 13px 4px 2px; border-top: 1px solid #2d4859; }
+.sidebar-account-btn { width: 100%; padding: 11px 8px; border: 0; border-top: 1px solid #2d4859; border-radius: 10px; background: transparent; color: #fff; text-align: left; transition: background .15s ease; }
+.sidebar-account-btn:hover, .sidebar-account-btn.is-open { background: var(--navy-soft); }
+.sidebar-account-caret { color: #8fa2b2; font-size: 11px; flex: 0 0 auto; }
+.sidebar-logout-popover {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 13px 12px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 12px;
+  background: #0d2333;
+  box-shadow: 0 12px 28px rgba(4, 14, 22, .35);
+}
+.sidebar-logout-kicker { margin: 0; color: #f4ad70; font-size: 8.5px; font-weight: 800; letter-spacing: .12em; }
+.sidebar-logout-popover strong { color: #fff; font-size: 13px; }
+.sidebar-logout-sub { margin: -3px 0 2px; color: #9db1c0; font-size: 10.5px; line-height: 1.4; }
+.sidebar-logout-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.sidebar-logout-confirm { min-height: 32px; border: 0; border-radius: 7px; color: #fff; background: #c74747; font-size: 11px; font-weight: 700; transition: background .14s ease; }
+.sidebar-logout-confirm:hover { background: #ad3737; }
+.sidebar-logout-cancel { min-height: 32px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 7px; color: #dce7ef; background: transparent; font-size: 11px; font-weight: 700; transition: background .14s ease; }
+.sidebar-logout-cancel:hover { background: rgba(255, 255, 255, .1); }
+.nav-logout-trigger { display: none; }
 .avatar { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; color: #ffe0c5; background: #354c61; font-weight: 700; }
 .user-summary { min-width: 0; flex: 1; }
 .user-summary strong { overflow: hidden; color: #fff; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
