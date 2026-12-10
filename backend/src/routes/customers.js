@@ -3,6 +3,7 @@ const db = require('../db');
 const { HttpError, wrap, requireFields, positiveInteger, requireAdmin, requireStaff, deleteUserAccountWithCleanup } = require('./common');
 
 const router = express.Router();
+const sharedSchemas = import('../../../shared/schemas.js');
 
 router.get('/customers', requireStaff, wrap(async (req, res) => {
   const [rows, linkedUsers] = await Promise.all([
@@ -28,11 +29,14 @@ router.get('/customers', requireStaff, wrap(async (req, res) => {
 
 router.post('/customers', requireStaff, wrap(async (req, res) => {
   requireFields(req.body, ['name']);
+  const { PH_PHONE_REGEX, PH_PHONE_MESSAGE } = await sharedSchemas;
+  const phone = req.body.phone ? String(req.body.phone).trim() : null;
+  if (phone && !PH_PHONE_REGEX.test(phone)) throw new HttpError(400, PH_PHONE_MESSAGE);
   const customer = await db.execute(db.client
     .from('customer')
     .insert({
       customer_name: String(req.body.name).trim(),
-      phone: req.body.phone || null,
+      phone,
       email: req.body.email || null,
       address: req.body.address || null
     })
@@ -44,11 +48,14 @@ router.post('/customers', requireStaff, wrap(async (req, res) => {
 
 router.put('/customers/:id', requireStaff, wrap(async (req, res) => {
   requireFields(req.body, ['name']);
+  const { PH_PHONE_REGEX, PH_PHONE_MESSAGE } = await sharedSchemas;
+  const phone = req.body.phone ? String(req.body.phone).trim() : null;
+  if (phone && !PH_PHONE_REGEX.test(phone)) throw new HttpError(400, PH_PHONE_MESSAGE);
   const [updated] = await db.execute(db.client
     .from('customer')
     .update({
       customer_name: String(req.body.name).trim(),
-      phone: req.body.phone || null,
+      phone,
       email: req.body.email || null,
       address: req.body.address || null
     })

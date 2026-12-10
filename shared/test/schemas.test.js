@@ -109,12 +109,12 @@ test('stock adjustment schema requires non-zero integer delta and non-empty reas
   }).success, false);
 });
 
-test('registration enforces password and username rules; product search bounds pages and include_inactive', () => {
+test('registration enforces password, username, and +63 9XX-XXX-XXXX phone rules; product search bounds pages and include_inactive', () => {
   assert.equal(customerRegistrationInputSchema.safeParse({
     name: 'Staff',
     username: 'valid.user',
     password: 'a-secure-password',
-    phone: '09123456789',
+    phone: '+63 912-345-6789',
     email: 'staff@example.com',
     address: 'Mati City'
   }).success, true);
@@ -122,7 +122,7 @@ test('registration enforces password and username rules; product search bounds p
     name: 'Staff',
     username: 'bad name',
     password: 'short',
-    phone: '09123456789',
+    phone: '+63 912-345-6789',
     email: 'staff@example.com',
     address: 'Mati City'
   }).success, false);
@@ -130,7 +130,7 @@ test('registration enforces password and username rules; product search bounds p
     name: 'Staff',
     username: 'valid.user',
     password: 'a-secure-password',
-    phone: '09123456789',
+    phone: '+63 912-345-6789',
     email: 'staff@example.com',
     address: 'Mati City'
   };
@@ -139,10 +139,12 @@ test('registration enforces password and username rules; product search bounds p
     delete incomplete[field];
     assert.equal(customerRegistrationInputSchema.safeParse(incomplete).success, false, `${field} is required`);
   }
-  assert.equal(customerRegistrationInputSchema.safeParse({
-    ...completeRegistration,
-    phone: '   '
-  }).success, false);
+  for (const invalidPhone of ['   ', '09123456789', '+639123456789', '+63 812-345-6789', '+63 912 345 6789', '+63 912-345-678']) {
+    assert.equal(customerRegistrationInputSchema.safeParse({
+      ...completeRegistration,
+      phone: invalidPhone
+    }).success, false, `${invalidPhone} must be rejected`);
+  }
   assert.equal(customerRegistrationInputSchema.safeParse({
     ...completeRegistration,
     email: ''

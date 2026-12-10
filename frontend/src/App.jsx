@@ -18,6 +18,7 @@ import {
   SuppliersPage,
   UsersPage
 } from './pages.jsx';
+import { formatPhoneForApi, phoneDigits } from './phone-input.js';
 
 const employeePages = {
   dashboard: { title: 'Dashboard', eyebrow: 'OVERVIEW', component: DashboardPage },
@@ -338,6 +339,7 @@ function LoginScreen({ onSignIn, onRegister }) {
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     try {
       if (mode === 'register') {
+        values.phone = formatPhoneForApi(values.phone);
         const requiredFields = ['name', 'phone', 'email', 'address', 'username', 'password', 'confirmPassword'];
         if (requiredFields.some((field) => !String(values[field] || '').trim())) {
           throw new Error('Please fill out all required fields before creating your account.');
@@ -367,7 +369,8 @@ function LoginScreen({ onSignIn, onRegister }) {
         {mode === 'register' && (
           <>
             <label>Full name<input name="name" autoComplete="name" maxLength="120" required /></label>
-            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" required /></label>
+            <label>Phone<input name="phone" type="tel" inputMode="numeric" autoComplete="tel" maxLength="12" placeholder="639171234567" pattern="63\d{10}" title="Enter 12 digits starting with 63" onChange={(event) => { event.currentTarget.value = phoneDigits(event.currentTarget.value); }} required /></label>
+            <p className="muted username-hint">Enter 12 digits starting with 63 (e.g., 639171234567).</p>
             <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" required /></label>
             <label>Address<textarea name="address" maxLength="200" required /></label>
           </>
@@ -416,6 +419,7 @@ function RecordDialog({ dialog, onClose }) {
     setSubmitting(true);
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     try {
+      if (values.phone) values.phone = formatPhoneForApi(values.phone);
       await dialog.onSubmit(values);
       dialogRef.current?.close();
     } catch (submitError) {
@@ -570,8 +574,11 @@ function RecordField({ field }) {
     step: field.step,
     minLength: field.minlength,
     maxLength: field.maxlength,
+    placeholder: field.placeholder,
+    pattern: field.pattern,
+    title: field.title,
     inputMode: field.inputMode,
-    defaultValue: field.value ?? ''
+    defaultValue: field.numericPhone ? phoneDigits(field.value) : (field.value ?? '')
   };
   let control;
   if (field.type === 'select') {
@@ -587,7 +594,14 @@ function RecordField({ field }) {
   } else if (field.type === 'password') {
     control = <PasswordInput {...common} />;
   } else {
-    control = <input {...common} type={field.type || 'text'} inputMode={field.type === 'number' ? 'decimal' : undefined} />;
+    control = (
+      <input
+        {...common}
+        type={field.type || 'text'}
+        inputMode={field.numericPhone ? 'numeric' : (field.type === 'number' ? 'decimal' : undefined)}
+        onChange={field.numericPhone ? (event) => { event.currentTarget.value = phoneDigits(event.currentTarget.value); } : undefined}
+      />
+    );
   }
   return <label className={field.full ? 'full' : undefined}>{field.label}{control}</label>;
 }
