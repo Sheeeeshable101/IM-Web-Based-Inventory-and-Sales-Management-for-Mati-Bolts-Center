@@ -5,6 +5,8 @@
   .quick-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .miro-columns { grid-template-columns: 1fr; }
   .miro-column { min-height: auto; }
+  .customer-support-shell { grid-template-columns: 1fr; }
+  .customer-ticket-list-panel, .customer-ticket-detail-panel { max-height: none; }
 }
 
 @media (max-width: 720px) {
