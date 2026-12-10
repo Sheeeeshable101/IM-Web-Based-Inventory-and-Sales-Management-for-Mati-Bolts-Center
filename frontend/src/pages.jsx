@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   orderInputSchema,
   productInputSchema,
@@ -6,6 +6,7 @@ import {
   stockInInputSchema
 } from '../../shared/schemas.js';
 export { SupportTicketsPage } from './SupportTicketsPage.jsx';
+export { CustomerShopPage } from './CustomerShopPage.jsx';
 import { downloadCsv, printView } from './csv-export.js';
 
 const pageSize = 25;
@@ -644,10 +645,11 @@ export function SalesPage({ api, notify, setPage }) {
   );
 }
 
-export function OrdersPage({ api, user, notify, openInfo }) {
+export function OrdersPage({ api, user, notify }) {
   const [refresh, setRefresh] = useRefresh();
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
+  const [receiptOrder, setReceiptOrder] = useState(null);
   const { data, loading, retry } = useResource(
     () => {
       const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
@@ -671,60 +673,7 @@ export function OrdersPage({ api, user, notify, openInfo }) {
   async function showDetails(orderId) {
     try {
       const order = await api(`/orders/${orderId}`);
-      const subtotalValue = Number(order.subtotal_amount ?? order.total_amount ?? 0);
-      const discountValue = Number(order.discount_amount ?? 0);
-      const taxRateValue = Number(order.tax_rate ?? 0);
-      const taxValue = Number(order.tax_amount ?? 0);
-      openInfo(`Order #${order.id}`, <>
-        {user.role !== 'Customer' && <div><strong>Customer:</strong> {order.customer_name || 'Walk-in'}</div>}
-        {user.role !== 'Customer' && <div><strong>Created by:</strong> {order.staff_name}</div>}
-        <div><strong>Date:</strong> {dateTime(order.created_at)}</div>
-        <div><strong>Payment method:</strong> {order.payment_method || 'Not specified'}</div>
-        <div><strong>Status:</strong> <Badge status={order.status} /></div>
-        <div><strong>Items:</strong></div>
-        {order.items.map((item, index) => (
-          <div key={`${item.product_id}-${index}`}>
-            {item.quantity} × {item.name || 'Product'}
-            {item.sku?.trim() ? ` (${item.sku.trim()})` : ''}
-            {' — '}{money(item.line_total)}
-          </div>
-        ))}
-        <div><strong>Subtotal:</strong> {money(subtotalValue)}</div>
-        {discountValue > 0 && <div><strong>Discount:</strong> − {money(discountValue)}</div>}
-        {(taxValue > 0 || taxRateValue > 0) && <div><strong>Tax ({taxRateValue}%):</strong> {money(taxValue)}</div>}
-        <div><strong>Total: {money(order.total_amount)}</strong></div>
-        <button type="button" className="button secondary print-receipt-button" onClick={() => printView('printing-receipt')}>Print receipt</button>
-        <section className="print-document" aria-hidden="true">
-          <header className="receipt-header">
-            <h1>Mati Bolts Center</h1>
-            <p>Sales receipt</p>
-          </header>
-          <dl className="receipt-meta">
-            <div><dt>Order</dt><dd>#{order.id}</dd></div>
-            <div><dt>Date</dt><dd>{dateTime(order.created_at)}</dd></div>
-            <div><dt>Customer</dt><dd>{user.role === 'Customer' ? user.name : (order.customer_name || 'Walk-in')}</dd></div>
-            <div><dt>Status</dt><dd>{order.status}</dd></div>
-            <div><dt>Payment method</dt><dd>{order.payment_method || 'Not specified'}</dd></div>
-          </dl>
-          <table className="receipt-table">
-            <thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Subtotal</th></tr></thead>
-            <tbody>{order.items.map((item, index) => (
-              <tr key={`${item.product_id}-${index}`}>
-                <td>{item.name || 'Product'}{item.sku?.trim() ? ` (${item.sku.trim()})` : ''}</td>
-                <td>{item.quantity}</td>
-                <td>{money(item.unit_price)}</td>
-                <td>{money(item.line_total)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-          <div className="receipt-summary">
-            <div><span>Subtotal</span><span>{money(subtotalValue)}</span></div>
-            {discountValue > 0 && <div><span>Discount</span><span>− {money(discountValue)}</span></div>}
-            {(taxValue > 0 || taxRateValue > 0) && <div><span>Tax ({taxRateValue}%)</span><span>{money(taxValue)}</span></div>}
-          </div>
-          <p className="receipt-total"><strong>Total</strong><strong>{money(order.total_amount)}</strong></p>
-        </section>
-      </>);
+      setReceiptOrder(order);
     } catch (error) {
       notify(error.message, true);
     }
@@ -734,6 +683,120 @@ export function OrdersPage({ api, user, notify, openInfo }) {
   if (!data) return <LoadFailure onRetry={retry} />;
   const orders = data.items;
   const isCustomer = user.role === 'Customer';
+
+  if (isCustomer) {
+    const orderStatusOptions = [
+      ['', 'All'],
+      ['Pending', 'Pending'],
+      ['Completed', 'Completed'],
+      ['Cancelled', 'Cancelled']
+    ];
+    const orderStatusNote = {
+      Pending: 'Order queued and being prepared by Mati Bolts staff',
+      Completed: 'Order processed and completed',
+      Cancelled: 'Order was cancelled and stock returned'
+    };
+    return (
+      <div className="customer-orders-page">
+        <section className="ticket-surface customer-pass-bar">
+          <div className="customer-pass-bar-copy">
+            <p className="ticket-stub-kicker">MATI BOLTS CENTER · ORDER PASSES</p>
+            <h2>Your order receipts</h2>
+            <p>Track order progress and open printable receipts for your purchases.</p>
+          </div>
+          <div className="customer-order-filters" role="tablist" aria-label="Filter orders by status">
+            {orderStatusOptions.map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === value}
+                className={`shop-cat-pill${statusFilter === value ? ' active' : ''}`}
+                onClick={() => { setStatusFilter(value); setPage(1); }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {!orders.length ? (
+          <div className="ticket-surface customer-empty-ticket">
+            <p className="ticket-stub-kicker">NO RECEIPTS</p>
+            <h3>{statusFilter ? `No ${statusFilter.toLowerCase()} orders found` : 'You haven’t placed any orders yet'}</h3>
+            <p>Orders you place from the Shop will appear here as digital receipts.</p>
+          </div>
+        ) : (
+          <div className="order-ticket-grid">
+            {orders.map((order) => {
+              const orderCode = `ORD-${String(order.id).padStart(5, '0')}`;
+              const statusKey = String(order.status || 'Pending').toLowerCase();
+              return (
+                <article
+                  key={order.id}
+                  className={`order-ticket-card ticket-surface status-${statusKey}`}
+                  onClick={() => showDetails(order.id)}
+                >
+                  <div className="order-ticket-top">
+                    <div className="order-ticket-head-row">
+                      <span className="order-ticket-code">{orderCode}</span>
+                      <Badge status={order.status} />
+                    </div>
+                    <p className="order-ticket-date">{dateTime(order.created_at)}</p>
+
+                    <div className="order-ticket-meta-grid">
+                      <div>
+                        <small>ITEMS</small>
+                        <strong>{order.item_count} {Number(order.item_count) === 1 ? 'unit' : 'units'}</strong>
+                      </div>
+                      <div>
+                        <small>PAYMENT</small>
+                        <strong>{order.payment_method || 'Cash'}</strong>
+                      </div>
+                      <div className="align-right">
+                        <small>TOTAL</small>
+                        <strong className="order-ticket-total">{money(order.total_amount)}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="ticket-perforation" aria-hidden="true">
+                    <span className="ticket-notch left" />
+                    <span className="ticket-tear-line" />
+                    <span className="ticket-notch right" />
+                  </div>
+
+                  <div className="order-ticket-bottom">
+                    <span className="order-ticket-note">{orderStatusNote[order.status] || 'Order recorded'}</span>
+                    <button
+                      type="button"
+                      className="button secondary miro-card-btn"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        showDetails(order.id);
+                      }}
+                    >
+                      View receipt ↗
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {data.total > pageSize && <Pagination page={data.page} total={data.total} onPageChange={setPage} label="Order pages" />}
+        {receiptOrder && (
+          <OrderReceiptModal
+            order={receiptOrder}
+            user={user}
+            onClose={() => setReceiptOrder(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="toolbar">
@@ -745,23 +808,21 @@ export function OrdersPage({ api, user, notify, openInfo }) {
         </select>
       </div>
       <Table
-        className={isCustomer ? 'customer-orders-table' : 'orders-table'}
-        headers={isCustomer
-          ? ['Order', 'Items', 'Date', 'Total', 'Status', 'Actions']
-          : ['Order', 'Customer', 'Created by', 'Items', 'Date', 'Total', 'Status', 'Actions']}
+        className="orders-table"
+        headers={['Order', 'Customer', 'Created by', 'Items', 'Date', 'Total', 'Status', 'Actions']}
         rows={orders.map((order) => (
           <tr key={order.id}>
             <td><strong>#{order.id}</strong></td>
-            {!isCustomer && <td>{order.customer_name || 'Walk-in'}</td>}
-            {!isCustomer && <td>{order.staff_name}</td>}
+            <td>{order.customer_name || 'Walk-in'}</td>
+            <td>{order.staff_name}</td>
             <td>{order.item_count}</td>
             <td>{dateTime(order.created_at)}</td>
             <td>{money(order.total_amount)}</td>
             <td><Badge status={order.status} /></td>
             <td><div className="table-actions">
-              <button type="button" className="button secondary" onClick={() => showDetails(order.id)}>Details</button>
-              {!isCustomer && order.status === 'Pending' && <button type="button" className="button secondary" onClick={() => updateStatus(order, 'Completed')}>Complete</button>}
-              {!isCustomer && order.status !== 'Cancelled' && <button type="button" className="button danger" onClick={() => {
+              <button type="button" className="button secondary" onClick={() => showDetails(order.id)}>Receipt</button>
+              {order.status === 'Pending' && <button type="button" className="button secondary" onClick={() => updateStatus(order, 'Completed')}>Complete</button>}
+              {order.status !== 'Cancelled' && <button type="button" className="button danger" onClick={() => {
                 if (confirm(`Cancel order #${order.id}? Its items will be returned to stock.`)) updateStatus(order, 'Cancelled');
               }}>Cancel</button>}
             </div></td>
@@ -770,7 +831,191 @@ export function OrdersPage({ api, user, notify, openInfo }) {
         empty="No orders recorded yet."
       />
       <Pagination page={data.page} total={data.total} onPageChange={setPage} label="Order pages" />
+      {receiptOrder && (
+        <OrderReceiptModal
+          order={receiptOrder}
+          user={user}
+          onClose={() => setReceiptOrder(null)}
+        />
+      )}
     </>
+  );
+}
+
+function OrderReceiptModal({ order, user, onClose }) {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const node = dialogRef.current;
+    if (node && !node.open) node.showModal();
+  }, []);
+
+  const orderCode = `ORD-${String(order.id).padStart(5, '0')}`;
+  const customerName = user.role === 'Customer' ? user.name : (order.customer_name || 'Walk-in');
+  const customerCode = String(customerName || 'WLK')
+    .trim()
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 3)
+    .toUpperCase() || 'WLK';
+  const totalUnits = (order.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const subtotalValue = Number(order.subtotal_amount ?? order.total_amount ?? 0);
+  const discountValue = Number(order.discount_amount ?? 0);
+  const taxRateValue = Number(order.tax_rate ?? 0);
+  const taxValue = Number(order.tax_amount ?? 0);
+  const statusKey = String(order.status || 'Pending').toLowerCase();
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="order-receipt-dialog"
+      aria-labelledby="order-receipt-title"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === dialogRef.current) dialogRef.current.close();
+      }}
+    >
+      <article className={`order-receipt-pass-card status-${statusKey}`}>
+        <header className="order-receipt-pass-top">
+          <div className="payment-pass-bar">
+            <span className="payment-pass-badge">MATI BOLTS CENTER · SALES RECEIPT</span>
+            <div className="payment-pass-bar-right">
+              <span className="payment-pass-ref">{orderCode}</span>
+              <button
+                type="button"
+                className="payment-pass-close order-receipt-no-print"
+                aria-label="Close receipt"
+                onClick={() => dialogRef.current?.close()}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <div className="payment-pass-route">
+            <div className="pass-endpoint">
+              <small>CUSTOMER</small>
+              <strong>{customerCode}</strong>
+              <span>{customerName}</span>
+            </div>
+
+            <div className="pass-route-track" aria-hidden="true">
+              <span className="pass-route-dot" />
+              <span className="pass-route-line" />
+              <span className="pass-route-pill">{String(order.status || 'Pending').toUpperCase()}</span>
+              <span className="pass-route-line" />
+              <span className="pass-route-arrow">▸</span>
+            </div>
+
+            <div className="pass-endpoint align-right">
+              <small>STORE</small>
+              <strong>MBC</strong>
+              <span>Mati Bolts Center</span>
+            </div>
+          </div>
+
+          <div className="payment-pass-meta-strip">
+            <div>
+              <small>DATE</small>
+              <strong id="order-receipt-title">{dateTime(order.created_at)}</strong>
+            </div>
+            <div>
+              <small>PAYMENT</small>
+              <strong>{order.payment_method || 'Cash'}</strong>
+            </div>
+            <div className="align-right">
+              <small>TOTAL PAID</small>
+              <strong className="pass-amount">{money(order.total_amount)}</strong>
+            </div>
+          </div>
+        </header>
+
+        <div className="payment-pass-perforation" aria-hidden="true">
+          <span className="pass-notch left" />
+          <span className="pass-tear-line" />
+          <span className="pass-notch right" />
+        </div>
+
+        <section className="order-receipt-pass-body">
+          <div className="order-receipt-info-strip">
+            <div>
+              <small>ORDER NO.</small>
+              <strong>#{order.id}</strong>
+            </div>
+            <div>
+              <small>ITEMS</small>
+              <strong>{totalUnits} {totalUnits === 1 ? 'unit' : 'units'}</strong>
+            </div>
+            <div>
+              <small>STATUS</small>
+              <strong>{order.status}</strong>
+            </div>
+            {user.role !== 'Customer' && order.staff_name && (
+              <div>
+                <small>PROCESSED BY</small>
+                <strong>{order.staff_name}</strong>
+              </div>
+            )}
+          </div>
+
+          <div className="order-receipt-items-block">
+            <p className="ticket-stub-kicker">ITEMIZED SUMMARY</p>
+            <div className="order-receipt-line-list">
+              {(order.items || []).map((item, index) => (
+                <div className="order-receipt-line-item" key={`${item.product_id}-${index}`}>
+                  <div className="order-receipt-line-left">
+                    <strong>{item.name || 'Product'}</strong>
+                    <small>
+                      {item.quantity} × {money(item.unit_price)}
+                      {item.sku?.trim() ? ` · ${item.sku.trim()}` : ''}
+                    </small>
+                  </div>
+                  <strong className="order-receipt-line-amount">{money(item.line_total)}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="order-receipt-totals-block">
+            <div><span>Subtotal</span><span>{money(subtotalValue)}</span></div>
+            {discountValue > 0 && <div><span>Discount</span><span>− {money(discountValue)}</span></div>}
+            {(taxValue > 0 || taxRateValue > 0) && <div><span>Tax ({taxRateValue}%)</span><span>{money(taxValue)}</span></div>}
+            <div className="order-receipt-grand-row">
+              <strong>Total</strong>
+              <strong>{money(order.total_amount)}</strong>
+            </div>
+          </div>
+        </section>
+
+        <div className="payment-pass-perforation subtle" aria-hidden="true">
+          <span className="pass-notch left" />
+          <span className="pass-tear-line" />
+          <span className="pass-notch right" />
+        </div>
+
+        <footer className="order-receipt-pass-footer">
+          <div className="order-receipt-barcode" aria-hidden="true" />
+          <p className="order-receipt-serial">{orderCode} · MATI BOLTS CENTER · OFFICIAL SALES RECEIPT</p>
+          <div className="order-receipt-actions order-receipt-no-print">
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => dialogRef.current?.close()}
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => printView('printing-order-receipt')}
+            >
+              Print receipt
+            </button>
+          </div>
+        </footer>
+      </article>
+    </dialog>
   );
 }
 
@@ -953,126 +1198,22 @@ export function AttendancePage({ api, user, notify, openForm }) {
   );
 }
 
-export function CustomerShopPage({ api, notify, setPage }) {
-  const [query, setQuery] = useState('');
-  const [catalogPage, setCatalogPage] = useState(1);
-  const [cart, setCart] = useState([]);
-  const [submitting, setSubmitting] = useState(false);
-  const debouncedQuery = useDebouncedValue(query);
-  const { data: productPage, loading, retry } = useResource(() => {
-    const params = new URLSearchParams({
-      page: String(catalogPage),
-      page_size: String(pageSize),
-      q: debouncedQuery
-    });
-    return api(`/products?${params}`);
-  }, [api, catalogPage, debouncedQuery], notify);
-
-  if (loading) return <Loading />;
-  if (!productPage) return <LoadFailure onRetry={retry} />;
-
-  function addToCart(product) {
-    setCart((items) => {
-      const current = items.find((item) => item.id === product.id);
-      return current
-        ? items.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
-        : [...items, { ...product, quantity: 1 }];
-    });
-  }
-
-  function changeQuantity(productId, rawValue) {
-    const quantity = Number(rawValue);
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      notify('Quantity must be a positive whole number.', true);
-      return;
-    }
-    setCart((items) => items.map((item) => item.id === productId ? { ...item, quantity } : item));
-  }
-
-  async function placeOrder() {
-    if (!cart.length) {
-      notify('Add at least one product to your cart.', true);
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const order = await api('/orders', {
-        method: 'POST',
-        body: JSON.stringify(parseForm(orderInputSchema, {
-          items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity }))
-        }))
-      });
-      setCart([]);
-      notify(`Order #${order.id} placed. Staff will process it shortly.`);
-      setPage('orders');
-    } catch (error) {
-      notify(error.message, true);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const total = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
-  return (
-    <>
-      <div className="panel-heading customer-intro">
-        <div><h2>Browse products</h2><p>Available products are shown below. Your order will be sent to the store for processing.</p></div>
-      </div>
-      <div className="toolbar">
-        <input type="search" placeholder="Search products" value={query} onChange={(event) => { setQuery(event.target.value); setCatalogPage(1); }} />
-      </div>
-      <Table
-        headers={['Product', 'Category', 'Size / material / thread / grade', 'Price', 'Availability', 'Action']}
-        rows={productPage.items.map((product) => (
-          <tr key={product.id}>
-            <td>
-              <strong>{product.name}</strong><small className="muted"> {product.sku}</small>
-              {product.description && <small className="muted table-subtext">{product.description}</small>}
-            </td>
-            <td>{product.category_name || '—'}</td>
-            <td>{[product.size, product.material, product.thread_type, product.grade_type].filter(Boolean).join(' · ') || '—'}</td>
-            <td>{money(product.price)}</td>
-            <td><Badge status="In stock" /></td>
-            <td><button type="button" className="button secondary" onClick={() => addToCart(product)}>Add to cart</button></td>
-          </tr>
-        ))}
-        empty="No products are currently available."
-      />
-      <Pagination page={productPage.page} total={productPage.total} onPageChange={setCatalogPage} />
-      <section className="panel customer-cart">
-        <div className="panel-heading"><div><h2>Your cart</h2><p>Orders are created as pending and processed by staff.</p></div></div>
-        {cart.map((item) => (
-          <div className="cart-item" key={item.id}>
-            <div><strong>{item.name}</strong><small>{money(item.price)} each</small></div>
-            <input
-              className="cart-qty"
-              type="number"
-              min="1"
-              value={item.quantity}
-              aria-label={`Quantity for ${item.name}`}
-              onChange={(event) => changeQuantity(item.id, event.target.value)}
-            />
-            <strong>{money(Number(item.price) * item.quantity)}</strong>
-            <button type="button" className="icon-button" aria-label={`Remove ${item.name}`} onClick={() => setCart((items) => items.filter((row) => row.id !== item.id))}>×</button>
-          </div>
-        ))}
-        {!cart.length && <div className="empty-state">Your cart is empty.</div>}
-        <div className="total-line"><span>Total</span><strong>{money(total)}</strong></div>
-        <button type="button" className="button primary wide" disabled={!cart.length || submitting} onClick={placeOrder}>
-          {submitting ? 'Placing order…' : 'Place order'}
-        </button>
-      </section>
-    </>
-  );
-}
-
-export function CustomerProfilePage({ api, notify, onProfileNameChange }) {
+export function CustomerProfilePage({ api, user, notify, onProfileNameChange, onSignOut, openConfirm }) {
   const [refresh, setRefresh] = useRefresh();
   const [saving, setSaving] = useState(false);
   const { data: profile, loading, retry } = useResource(() => api('/customer/profile'), [api, refresh], notify);
 
   if (loading) return <Loading />;
   if (!profile) return <LoadFailure onRetry={retry} />;
+
+  const initials = String(profile.name || user?.name || 'C')
+    .trim()
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const memberCode = `MBC-${String(user?.id || 0).padStart(4, '0')}`;
 
   async function updateProfile(event) {
     event.preventDefault();
@@ -1090,18 +1231,117 @@ export function CustomerProfilePage({ api, notify, onProfileNameChange }) {
     }
   }
 
+  function requestDeleteMyAccount() {
+    openConfirm({
+      title: 'Delete your account permanently?',
+      targetSummary: {
+        name: profile.name,
+        meta: `@${profile.username} · ${memberCode}`
+      },
+      message: 'Deleting your Mati Bolts Center account will immediately sign you out and remove your login and personal profile.',
+      details: [
+        'Your sign-in credentials and contact profile will be permanently deleted.',
+        'Any saved items in your cart will be cleared.',
+        'Past store order totals stay archived anonymously for accounting.',
+        'This action cannot be undone.'
+      ],
+      confirmLabel: 'Delete my account',
+      cancelLabel: 'Cancel',
+      onConfirm: async () => {
+        await api('/customer/profile', { method: 'DELETE' });
+        try {
+          localStorage.removeItem(`mati_bolts_cart_${user?.id || 'guest'}`);
+        } catch {
+          // Ignore storage cleanup error.
+        }
+        notify('Your account has been permanently deleted.');
+        onSignOut();
+      }
+    });
+  }
+
   return (
-    <section className="panel profile-panel">
-      <div className="panel-heading"><div><h2>Contact details</h2><p>Update the name and contact details used for your orders.</p></div></div>
-      <form className="profile-form" onSubmit={updateProfile}>
-        <label>Full name<input name="name" autoComplete="name" maxLength="120" defaultValue={profile.name} required /></label>
-        <label>Username<input value={profile.username} disabled /></label>
-        <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" defaultValue={profile.phone || ''} /></label>
-        <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" defaultValue={profile.email || ''} /></label>
-        <label className="full">Address<textarea name="address" maxLength="200" defaultValue={profile.address || ''} /></label>
-        <button type="submit" className="button primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
-      </form>
-    </section>
+    <div className="profile-pass-wrap">
+      <article className="ticket-surface profile-pass-card">
+        <header className="profile-pass-top">
+          <div className="profile-pass-bar">
+            <span className="payment-pass-badge">MATI BOLTS CENTER · MEMBER PASS</span>
+            <span className="payment-pass-ref">{memberCode}</span>
+          </div>
+
+          <div className="profile-pass-identity">
+            <div className="profile-pass-avatar" aria-hidden="true">{initials}</div>
+            <div className="profile-pass-name">
+              <h2>{profile.name}</h2>
+              <p>@{profile.username} · Customer account</p>
+            </div>
+            <span className="profile-pass-active">● ACTIVE</span>
+          </div>
+
+          <div className="profile-pass-meta-strip">
+            <div>
+              <small>PHONE</small>
+              <strong>{profile.phone || 'Not set'}</strong>
+            </div>
+            <div>
+              <small>EMAIL</small>
+              <strong>{profile.email || 'Not set'}</strong>
+            </div>
+            <div>
+              <small>ADDRESS</small>
+              <strong>{profile.address ? 'On file' : 'Not set'}</strong>
+            </div>
+          </div>
+        </header>
+
+        <div className="ticket-perforation" aria-hidden="true">
+          <span className="ticket-notch left" />
+          <span className="ticket-tear-line" />
+          <span className="ticket-notch right" />
+        </div>
+
+        <section className="profile-pass-body">
+          <div className="profile-pass-section-head">
+            <p className="ticket-stub-kicker">CONTACT DETAILS</p>
+            <h3>Edit your order &amp; delivery information</h3>
+            <p>Keep your phone, email, and address up to date for smooth order processing.</p>
+          </div>
+          <form className="profile-form profile-pass-form" onSubmit={updateProfile}>
+            <label>Full name<input name="name" autoComplete="name" maxLength="120" defaultValue={profile.name} required /></label>
+            <label>Username<input value={profile.username} disabled /></label>
+            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" defaultValue={profile.phone || ''} placeholder="e.g., 0917 123 4567" /></label>
+            <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" defaultValue={profile.email || ''} placeholder="you@example.com" /></label>
+            <label className="full">Address<textarea name="address" maxLength="200" rows="3" defaultValue={profile.address || ''} placeholder="Street, barangay, city" /></label>
+            <div className="profile-pass-save-row full">
+              <button type="submit" className="button primary" disabled={saving}>
+                {saving ? 'Saving…' : 'Save profile changes'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <div className="ticket-perforation" aria-hidden="true">
+          <span className="ticket-notch left" />
+          <span className="ticket-tear-line" />
+          <span className="ticket-notch right" />
+        </div>
+
+        <footer className="profile-pass-danger">
+          <div>
+            <p className="ticket-stub-kicker danger">DELETE ACCOUNT</p>
+            <h3>Permanently remove your account</h3>
+            <p>Once deleted, your sign-in and customer profile cannot be recovered.</p>
+          </div>
+          <button
+            type="button"
+            className="button confirm-delete-white profile-delete-btn"
+            onClick={requestDeleteMyAccount}
+          >
+            Delete my account
+          </button>
+        </footer>
+      </article>
+    </div>
   );
 }
 
@@ -1444,7 +1684,7 @@ export function SuppliersPage({ api, user, notify, openForm }) {
   );
 }
 
-export function CustomersPage({ api, user, notify, openForm }) {
+export function CustomersPage({ api, user, notify, openForm, openConfirm }) {
   const [refresh, setRefresh] = useRefresh();
   const { data: customers, loading, retry } = useResource(() => api('/customers'), [api, refresh], notify);
 
@@ -1452,15 +1692,33 @@ export function CustomersPage({ api, user, notify, openForm }) {
   if (!customers) return <LoadFailure onRetry={retry} />;
   const isAdmin = user.role === 'Admin';
 
-  async function deleteCustomer(id) {
-    if (!confirm('Delete this customer record?')) return;
-    try {
-      await api(`/customers/${id}`, { method: 'DELETE' });
-      notify('Customer deleted.');
-      setRefresh((value) => value + 1);
-    } catch (error) {
-      notify(error.message, true);
-    }
+  function deleteCustomer(customer) {
+    openConfirm({
+      title: customer.has_account ? 'Delete customer & linked sign-in?' : 'Delete customer record?',
+      targetSummary: {
+        name: customer.name,
+        meta: customer.has_account
+          ? `Linked sign-in account: @${customer.linked_username}${customer.email ? ` · ${customer.email}` : ''}`
+          : (customer.email || customer.phone || 'Customer without sign-in account')
+      },
+      message: customer.has_account
+        ? 'You are about to permanently remove this customer AND their linked sign-in account.'
+        : 'You are about to permanently remove this customer record.',
+      details: [
+        ...(customer.has_account
+          ? [`Sign-in account @${customer.linked_username} will be permanently deleted and immediately lose access.`]
+          : []),
+        'Past sales orders remain preserved in store records with the customer reference cleared.',
+        'This action cannot be undone.'
+      ],
+      confirmLabel: 'Delete customer',
+      cancelLabel: 'Cancel',
+      onConfirm: async () => {
+        await api(`/customers/${customer.id}`, { method: 'DELETE' });
+        notify(customer.has_account ? 'Customer and linked sign-in deleted.' : 'Customer deleted.');
+        setRefresh((value) => value + 1);
+      }
+    });
   }
 
   return (
@@ -1471,10 +1729,11 @@ export function CustomersPage({ api, user, notify, openForm }) {
         setRefresh((value) => value + 1);
       })}>＋ Add customer</button></PageAction>
       <Table
-        headers={['Customer', 'Phone', 'Email', 'Address', 'Added', 'Actions']}
+        headers={['Customer', 'Sign-in', 'Phone', 'Email', 'Address', 'Added', 'Actions']}
         rows={customers.map((customer) => (
           <tr key={customer.id}>
             <td><strong>{customer.name}</strong></td>
+            <td>{customer.has_account ? <Badge status={`@${customer.linked_username}`} /> : <span className="muted">None</span>}</td>
             <td>{customer.phone || '—'}</td>
             <td>{customer.email || '—'}</td>
             <td>{customer.address || '—'}</td>
@@ -1485,7 +1744,7 @@ export function CustomersPage({ api, user, notify, openForm }) {
                 notify('Customer updated.');
                 setRefresh((value) => value + 1);
               })}>Edit</button>
-              {isAdmin && <button type="button" className="button danger" onClick={() => deleteCustomer(customer.id)}>Delete</button>}
+              {isAdmin && <button type="button" className="button danger" onClick={() => deleteCustomer(customer)}>Delete</button>}
             </div></td>
           </tr>
         ))}
@@ -1821,7 +2080,7 @@ export function ReportsPage({ api, notify }) {
   );
 }
 
-export function UsersPage({ api, user, notify, openForm }) {
+export function UsersPage({ api, user, notify, openForm, openConfirm }) {
   const [refresh, setRefresh] = useRefresh();
   const { data: users, loading, retry } = useResource(() => api('/users'), [api, refresh], notify);
 
@@ -1848,15 +2107,36 @@ export function UsersPage({ api, user, notify, openForm }) {
     });
   }
 
-  async function deleteUser(id) {
-    if (!confirm('Delete this account? Accounts with sales history cannot be deleted.')) return;
-    try {
-      await api(`/users/${id}`, { method: 'DELETE' });
-      notify('User deleted.');
-      setRefresh((value) => value + 1);
-    } catch (error) {
-      notify(error.message, true);
-    }
+  function deleteUser(record) {
+    const isCustomerAccount = record.role === 'Customer';
+    openConfirm({
+      title: `Delete ${record.role.toLowerCase()} account?`,
+      targetSummary: {
+        name: record.name,
+        meta: `@${record.username} · ${record.role}${isCustomerAccount && record.customer_id ? ' · Linked customer profile' : ''}`
+      },
+      message: isCustomerAccount
+        ? 'You are about to permanently delete this customer sign-in account and its linked customer profile.'
+        : `You are about to permanently delete this ${record.role.toLowerCase()} account.`,
+      details: isCustomerAccount
+        ? [
+            'The customer sign-in and linked customer record will be permanently removed.',
+            'Historical sales orders stay preserved under store records.',
+            'This action cannot be undone.'
+          ]
+        : [
+            'This account will immediately lose access to the system.',
+            'Staff attendance logs for this account will be deleted, while past sales and stock-in records remain preserved.',
+            'This action cannot be undone.'
+          ],
+      confirmLabel: 'Delete account',
+      cancelLabel: 'Cancel',
+      onConfirm: async () => {
+        await api(`/users/${record.id}`, { method: 'DELETE' });
+        notify(isCustomerAccount ? 'Customer account deleted.' : 'User account deleted.');
+        setRefresh((value) => value + 1);
+      }
+    });
   }
 
   return (
@@ -1875,7 +2155,7 @@ export function UsersPage({ api, user, notify, openForm }) {
                 notify('User updated.');
                 setRefresh((value) => value + 1);
               })}>Edit</button>
-              <button type="button" className="button danger" disabled={Number(record.id) === Number(user.id)} onClick={() => deleteUser(record.id)}>Delete</button>
+              <button type="button" className="button danger" disabled={Number(record.id) === Number(user.id)} onClick={() => deleteUser(record)}>Delete</button>
             </div></td>
           </tr>
         ))}

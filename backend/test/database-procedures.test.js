@@ -144,3 +144,20 @@ test('support tickets are customer-scoped, support 2-way chat, and enforce workf
   assert.match(supportTicketMigration, /ALTER TABLE public\.support_ticket_message ENABLE ROW LEVEL SECURITY/);
   assert.match(supportTicketMigration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.support_ticket_message TO service_role/);
 });
+
+test('admin can delete users and customers even with linked sign-ins while preserving sales history', () => {
+  const usersRoute = fs.readFileSync(path.join(root, 'backend', 'src', 'routes', 'users.js'), 'utf8');
+  const customersRoute = fs.readFileSync(path.join(root, 'backend', 'src', 'routes', 'customers.js'), 'utf8');
+  const customerPortalRoute = fs.readFileSync(path.join(root, 'backend', 'src', 'routes', 'customer-portal.js'), 'utf8');
+  const commonRoute = fs.readFileSync(path.join(root, 'backend', 'src', 'routes', 'common.js'), 'utf8');
+  assert.match(usersRoute, /router\.delete\('\/users\/:id', requireAdmin/);
+  assert.match(usersRoute, /deleteUserAccountWithCleanup\(db, id, req\.user\.id\)/);
+  assert.match(customersRoute, /router\.delete\('\/customers\/:id', requireAdmin/);
+  assert.match(customersRoute, /deleteUserAccountWithCleanup\(db, linkedAccount\.user_id, req\.user\.id\)/);
+  assert.doesNotMatch(customersRoute, /cannot be deleted/);
+  assert.match(customerPortalRoute, /router\.delete\('\/customer\/profile', requireCustomer/);
+  assert.match(customerPortalRoute, /deleteUserAccountWithCleanup\(db, req\.user\.id, fallbackAdminId\)/);
+  assert.match(commonRoute, /\.from\('sales_order'\)[\s\S]*\.update\(\{ user_id: fallbackAdminUserId \}\)/);
+  assert.match(commonRoute, /\.from\('stock_in'\)[\s\S]*\.update\(\{ user_id: fallbackAdminUserId \}\)/);
+  assert.match(commonRoute, /\.from\('staff_attendance'\)[\s\S]*\.delete\(\)/);
+});

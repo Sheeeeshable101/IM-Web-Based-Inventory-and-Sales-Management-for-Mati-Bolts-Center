@@ -1,14 +1,14 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
-const { HttpError, wrap, requireFields, positiveInteger, requireAdmin } = require('./common');
+const { HttpError, wrap, requireFields, positiveInteger, requireAdmin, deleteUserAccountWithCleanup } = require('./common');
 
 const router = express.Router();
 
 router.get('/users', requireAdmin, wrap(async (req, res) => {
   const rows = await db.allRows(() => db.client
     .from('user')
-    .select('id:user_id, name:full_name, username, role, active, created_at')
+    .select('id:user_id, name:full_name, username, role, active, customer_id, created_at')
     .order('full_name'));
   res.json(rows);
 }));
@@ -66,8 +66,14 @@ router.put('/users/:id', requireAdmin, wrap(async (req, res) => {
 router.delete('/users/:id', requireAdmin, wrap(async (req, res) => {
   const id = positiveInteger(req.params.id, 'id');
   if (id === req.user.id) throw new HttpError(400, 'You cannot delete your own account.');
-  const [deleted] = await db.execute(db.client.from('user').delete().eq('user_id', id).select('id:user_id'));
+  const deleted = await deleteUserAccountWithCleanup(db, id, req.user.id);
   if (!deleted) throw new HttpError(404, 'User not found.');
+  if (deleted.role === 'Customer' && deleted.customer_id) {
+    await db.execute(db.client
+      .from('customer')
+      .delete()
+      .eq('customer_id', deleted.customer_id));
+  }
   res.status(204).end();
 }));
 

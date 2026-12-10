@@ -63,6 +63,39 @@ function nullableId(value, field) {
   return positiveInteger(value, field);
 }
 
+async function deleteUserAccountWithCleanup(db, targetUserId, fallbackAdminUserId) {
+  const existing = await db.execute(db.client
+    .from('user')
+    .select('id:user_id, role, customer_id')
+    .eq('user_id', targetUserId)
+    .maybeSingle());
+  if (!existing) return null;
+
+  // Preserve historical sales orders and stock-in records by reassigning their creator to the acting admin.
+  await db.execute(db.client
+    .from('sales_order')
+    .update({ user_id: fallbackAdminUserId })
+    .eq('user_id', targetUserId));
+  await db.execute(db.client
+    .from('stock_in')
+    .update({ user_id: fallbackAdminUserId })
+    .eq('user_id', targetUserId));
+
+  // Clear staff attendance history (which uses ON DELETE RESTRICT) before deleting the user account.
+  await db.execute(db.client
+    .from('staff_attendance')
+    .delete()
+    .eq('staff_id', targetUserId));
+
+  const [deleted] = await db.execute(db.client
+    .from('user')
+    .delete()
+    .eq('user_id', targetUserId)
+    .select('id:user_id, role, customer_id'));
+
+  return deleted || null;
+}
+
 module.exports = {
   HttpError,
   wrap,
@@ -72,6 +105,7 @@ module.exports = {
   nonNegativeMoney,
   validDate,
   nullableId,
+  deleteUserAccountWithCleanup,
   requireAuth,
   requireAdmin,
   requireStaff,

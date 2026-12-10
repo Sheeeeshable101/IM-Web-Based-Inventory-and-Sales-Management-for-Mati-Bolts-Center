@@ -89,6 +89,7 @@ router.get('/orders', wrap(async (req, res) => {
         tax_rate: order.tax_rate,
         tax_amount: order.tax_amount,
         total_amount: order.total_amount,
+        payment_method: order.payment_method || null,
         status: order.status,
         created_at: order.created_at,
         item_count: itemCounts.get(String(order.id)) || 0
