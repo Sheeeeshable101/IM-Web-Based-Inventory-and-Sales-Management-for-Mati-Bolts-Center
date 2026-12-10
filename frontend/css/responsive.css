@@ -10,6 +10,8 @@
   .shop-workspace { grid-template-columns: 1fr; }
   .shop-cart-panel { position: static; max-height: none; }
   .shop-mobile-cart-bar { display: flex; }
+  .reports-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reports-two-col { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {
@@ -47,6 +49,7 @@
   .shop-hero-stats > div { flex: 1; }
   .profile-pass-meta-strip { grid-template-columns: 1fr; }
   .order-ticket-grid { grid-template-columns: 1fr; }
+  .reports-kpi-grid, .reports-sub-metrics { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 420px) {
