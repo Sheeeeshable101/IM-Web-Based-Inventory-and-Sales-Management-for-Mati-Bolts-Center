@@ -2,9 +2,6 @@
 -- IM101 IMPLEMENTATION — CONSOLIDATED DATABASE SCRIPT
 -- System:       Online Inventory and Sales Management System
 -- Company:      Mati Bolts Center
--- Group Name:   Team09 (BSIT 2A)
--- Members:      Alfonz Viene R. Toong (Team Leader), Joshua Rey Frutas,
---               Thrian Gello440 Razonable, Noel Ivan Clamor
 -- DBMS:         PostgreSQL (Supabase)
 --
 -- REQUIRED DATABASE OBJECTS SUMMARY (ALL DISTINCT & USED LIVE BY THE APP):
