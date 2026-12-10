@@ -10,21 +10,14 @@ An inventory and sales management system with role-specific admin, staff, and cu
 ## Setup
 
 1. In your Supabase project, enable the **Data API**. Back up existing data, then run `database/schema.sql`, `database/data-api-functions.sql`, and `database/seed.sql`, in that order. The schema migration renames existing ID/name/quantity columns to the final data-dictionary names without dropping the eight tables or their records, adds missing fields, and reapplies foreign-key actions. The seed script inserts four starter categories only.
-2. Install the shared validation dependency from the repository root:
+2. Install dependencies for `shared/`, `backend/`, and `frontend/` from the repository root, and create your local backend environment file:
 
    ```powershell
-   npm --prefix shared install
+   npm run install:all
+   Copy-Item backend\.env.example backend\.env
    ```
 
-3. In `backend/`, install dependencies and create your local environment file:
-
-   ```powershell
-   cd backend
-   npm install
-   Copy-Item .env.example .env
-   ```
-
-4. In `backend/.env`, set `SUPABASE_URL` to your project URL and `SUPABASE_SERVICE_ROLE_KEY` to the server-only secret/service-role key from **Project Settings → API Keys**. Keep this key private; never put it in frontend code or share it. The backend uses the Data API for all table access. Set a random `JWT_SECRET` of at least 32 characters and a unique initial admin password of at least 12 characters. PowerShell can generate a JWT secret with:
+3. In `backend/.env`, set `SUPABASE_URL` to your project URL and `SUPABASE_SERVICE_ROLE_KEY` to the server-only secret/service-role key from **Project Settings → API Keys**. Keep this key private; never put it in frontend code or share it. The backend uses the Data API for all table access. Set a random `JWT_SECRET` of at least 32 characters and a unique initial admin password of at least 12 characters. PowerShell can generate a JWT secret with:
 
    ```powershell
    $bytes = New-Object byte[] 48
@@ -33,36 +26,38 @@ An inventory and sales management system with role-specific admin, staff, and cu
    ```
 
    Keep `SUPABASE_SERVICE_ROLE_KEY` and `JWT_SECRET` private, and do not commit `.env`. The schema enables row-level security and grants table access only to the backend's service role; the Data API functions are also restricted to that role.
-5. Create the first administrator:
+4. Create the first administrator from the repository root:
 
    ```powershell
    npm run seed:users
    ```
 
-6. For the assignment's sample-row requirement, run `database/for demo/assignment-sample-data.sql` in Supabase SQL Editor after creating an Admin account. Together with the four starter categories, it brings each of the seven non-account core tables to at least 10 rows, even on a clean database. It uses an existing active Admin/Staff for required foreign keys and does not create user accounts; the `user` table is intentionally excluded. Use this only in the database you intend to submit or demonstrate.
+5. For the assignment's sample-row requirement, run `database/for demo/assignment-sample-data.sql` in Supabase SQL Editor after creating an Admin account. Together with the four starter categories, it brings each of the seven non-account core tables to at least 10 rows, even on a clean database. It uses an existing active Admin/Staff for required foreign keys and does not create user accounts; the `user` table is intentionally excluded. Use this only in the database you intend to submit or demonstrate.
 
-7. Install the frontend dependencies and build the React app:
+6. Run the app in development mode from the repository root:
 
    ```powershell
-   npm --prefix ../frontend install
-   npm --prefix ../frontend run build
+   npm run dev
    ```
 
-8. Start the server and open the application:
+   This starts the Express API in watch mode (`http://127.0.0.1:3000`) and the Vite React dev server (`http://127.0.0.1:5173`, proxying `/api` to the backend). Use `npm run dev:backend` or `npm run dev:frontend` if you want to run only one service.
+
+   For a single-origin production build instead, run from the repository root:
 
    ```powershell
+   npm run build
    npm start
    ```
 
-   Open `http://localhost:3000`. The Express server serves the frontend and API from one origin. For access from other computers, set `HOST=0.0.0.0` in `.env`, allow the chosen port through the host firewall, and open the server's LAN address from those computers.
+   Open `http://localhost:3000`. The Express server serves the built frontend and API from one origin. For access from other computers, set `HOST=0.0.0.0` in `backend/.env`, allow the chosen port through the host firewall, and open the server's LAN address from those computers.
 
-To check the backend JavaScript after setup, run `npm run check` from `backend/`. Run `npm test` there to verify role authorization, and `npm --prefix shared test` from the repository root to verify shared validation. To rebuild the frontend later, run `npm run build:frontend` from `backend/`.
+To check the JavaScript after setup, run `npm run check` from the repository root. Run `npm test` to verify backend role authorization and shared Zod validation. To rebuild the frontend later, run `npm run build`.
 
-The Admin **Activity log** records authenticated API route, user, method, and response status without request bodies or credentials. For an existing Supabase project, run `database/add-activity-log.sql` in the SQL Editor before deploying the updated app. To measure the PDF's 3-second target against a running deployment, set `API_BASE_URL` and `API_TOKEN` in the local shell and run `npm run check:performance` from `backend/`; it checks five requests per endpoint and fails if any exceeds 3 seconds.
+The Admin **Activity log** records authenticated API route, user, method, and response status without request bodies or credentials. For an existing Supabase project, run `database/add-activity-log.sql` in the SQL Editor before deploying the updated app. To measure the PDF's 3-second target against a running deployment, set `API_BASE_URL` and `API_TOKEN` in the local shell and run `npm run check:performance` from the repository root; it checks five requests per endpoint and fails if any exceeds 3 seconds.
 
 Availability and recoverability require hosting configuration: configure a recurring Supabase backup/PITR option supported by your plan, store exports separately from the project, and rehearse a restore before relying on it. Configure an uptime monitor to poll `/api/health` and alert on failures. These are deployment controls, not settings this repository can activate.
 
-For frontend development with Vite, start the backend with `npm start` in `backend/`, then run `npm install` and `npm run dev` in `frontend/`. The Vite server proxies `/api` requests to the backend.
+> On Windows PowerShell, if `npm` is blocked by execution policy (`npm.ps1 cannot be loaded`), run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once in PowerShell (or run commands in Command Prompt / Git Bash).
 
 The initial admin credentials are the values in `.env`; keep `.env` private and change the initial password after the first sign-in. Do not deploy with the example secret.
 

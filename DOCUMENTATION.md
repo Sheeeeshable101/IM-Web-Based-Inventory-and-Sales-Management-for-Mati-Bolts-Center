@@ -321,10 +321,8 @@ Back up existing database data before applying schema updates.
 From the repository root:
 
 ```powershell
-npm.cmd --prefix shared install
-cd backend
-npm.cmd install
-Copy-Item .env.example .env
+npm run install:all
+Copy-Item backend\.env.example backend\.env
 ```
 
 Edit `backend/.env` locally. Set the Supabase project URL, the server-only service-role key, a random `JWT_SECRET` of at least 32 characters, and the initial Admin seed values. The seed Admin password must be at least 12 characters. Do not send these values in chat or commit them.
@@ -332,61 +330,36 @@ Edit `backend/.env` locally. Set the Supabase project URL, the server-only servi
 Create the first Admin account:
 
 ```powershell
-npm.cmd run seed:users
+npm run seed:users
 ```
 
-Build the frontend:
+Build the frontend and start the production application from the repository root:
 
 ```powershell
-npm.cmd --prefix ..\frontend install
-npm.cmd --prefix ..\frontend run build
+npm run build
+npm start
 ```
 
-Start the application from the `backend` folder:
-
-```powershell
-npm.cmd start
-```
-
-Open [http://localhost:3000](http://localhost:3000). Keep the terminal open while using the app. In PowerShell, use `npm.cmd` if the `npm` PowerShell script is blocked by the local execution policy.
+Open [http://localhost:3000](http://localhost:3000). Keep the terminal open while using the app. In Windows PowerShell, if `npm` is blocked by execution policy (`npm.ps1 cannot be loaded`), run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once in PowerShell (or run the commands in Command Prompt / Git Bash).
 
 ### Development mode
 
-Run the backend in one terminal:
+Start both the backend (watch mode) and Vite frontend dev server together from the repository root:
 
 ```powershell
-cd backend
-npm.cmd start
+npm run dev
 ```
 
-Run Vite in a second terminal:
-
-```powershell
-cd frontend
-npm.cmd run dev
-```
-
-Open the Vite URL printed in the terminal (normally `http://127.0.0.1:5173`). Vite proxies `/api` requests to the backend on port 3000.
+Open the Vite URL printed in the terminal (normally `http://127.0.0.1:5173`). Vite proxies `/api` requests to the backend on port 3000. You can also start only one service with `npm run dev:backend` or `npm run dev:frontend`.
 
 ## 11. Tests and checks
 
-From the `backend` folder:
+From the repository root:
 
 ```powershell
-npm.cmd test
-npm.cmd run check
-```
-
-From the repository root, test shared validation:
-
-```powershell
-npm.cmd --prefix shared test
-```
-
-Build the frontend from the `frontend` folder:
-
-```powershell
-npm.cmd run build
+npm test
+npm run check
+npm run build
 ```
 
 The health endpoint is `GET http://localhost:3000/api/health`. A successful response indicates that the backend can query Supabase.
@@ -422,6 +395,9 @@ The health endpoint is `GET http://localhost:3000/api/health`. A successful resp
 ├── frontend/
 │   ├── css/                   # Base, layout, component, responsive styles
 │   └── src/                   # React entry point, app shell, and pages
+├── package.json               # Root npm scripts (dev, start, build, test, check)
+├── scripts/
+│   └── dev.js                 # Concurrent backend + frontend development runner
 └── shared/
     ├── schemas.js             # Shared Zod validation
     └── test/                  # Shared schema tests
