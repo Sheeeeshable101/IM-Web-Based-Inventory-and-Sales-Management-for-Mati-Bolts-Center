@@ -367,7 +367,8 @@ function LoginScreen({ onSignIn, onRegister }) {
         {mode === 'register' && (
           <>
             <label>Full name<input name="name" autoComplete="name" maxLength="120" required /></label>
-            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" required /></label>
+            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="16" placeholder="+63 917-123-4567" pattern="\+63 9\d{2}-\d{3}-\d{4}" title="Use +63 9XX-XXX-XXXX format" required /></label>
+            <p className="muted username-hint">Use +63 9XX-XXX-XXXX format only (e.g., +63 917-123-4567).</p>
             <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" required /></label>
             <label>Address<textarea name="address" maxLength="200" required /></label>
           </>
@@ -570,6 +571,9 @@ function RecordField({ field }) {
     step: field.step,
     minLength: field.minlength,
     maxLength: field.maxlength,
+    placeholder: field.placeholder,
+    pattern: field.pattern,
+    title: field.title,
     inputMode: field.inputMode,
     defaultValue: field.value ?? ''
   };

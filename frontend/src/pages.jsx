@@ -1309,7 +1309,7 @@ export function CustomerProfilePage({ api, user, notify, onProfileNameChange, on
           <form className="profile-form profile-pass-form" onSubmit={updateProfile}>
             <label>Full name<input name="name" autoComplete="name" maxLength="120" defaultValue={profile.name} required /></label>
             <label>Username<input value={profile.username} disabled /></label>
-            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="40" defaultValue={profile.phone || ''} placeholder="e.g., 0917 123 4567" /></label>
+            <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength="16" defaultValue={profile.phone || ''} placeholder="+63 917-123-4567" pattern="\+63 9\d{2}-\d{3}-\d{4}" title="Use +63 9XX-XXX-XXXX format" /></label>
             <label>Email<input name="email" type="email" autoComplete="email" maxLength="254" defaultValue={profile.email || ''} placeholder="you@example.com" /></label>
             <label className="full">Address<textarea name="address" maxLength="200" rows="3" defaultValue={profile.address || ''} placeholder="Street, barangay, city" /></label>
             <div className="profile-pass-save-row full">
@@ -1622,7 +1622,18 @@ function contactFields(record = {}, includeAddress = false, includeContactPerson
   return [
     { name: 'name', label: 'Name', required: true, value: record.name },
     ...(includeContactPerson ? [{ name: 'contact_person', label: 'Contact person', value: record.contact_person }] : []),
-    { name: 'phone', label: 'Phone', value: record.phone },
+    {
+      name: 'phone',
+      label: includeAddress ? 'Phone (+63 9XX-XXX-XXXX)' : 'Phone',
+      value: record.phone,
+      ...(includeAddress ? {
+        type: 'tel',
+        maxlength: '16',
+        placeholder: '+63 917-123-4567',
+        pattern: '\\+63 9\\d{2}-\\d{3}-\\d{4}',
+        title: 'Use +63 9XX-XXX-XXXX format'
+      } : {})
+    },
     { name: 'email', label: 'Email', type: 'email', value: record.email },
     ...(includeAddress ? [{ name: 'address', label: 'Address', type: 'textarea', full: true, value: record.address }] : [])
   ];

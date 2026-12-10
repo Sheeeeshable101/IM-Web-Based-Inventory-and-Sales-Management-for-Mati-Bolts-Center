@@ -3,6 +3,7 @@ const db = require('../db');
 const { HttpError, wrap, requireFields, requireCustomer, deleteUserAccountWithCleanup } = require('./common');
 
 const router = express.Router();
+const sharedSchemas = import('../../../shared/schemas.js');
 
 router.get('/customer/profile', requireCustomer, wrap(async (req, res) => {
   if (!req.user.customer_id) throw new HttpError(403, 'Customer profile is not linked to this account.');
@@ -18,12 +19,13 @@ router.get('/customer/profile', requireCustomer, wrap(async (req, res) => {
 router.put('/customer/profile', requireCustomer, wrap(async (req, res) => {
   if (!req.user.customer_id) throw new HttpError(403, 'Customer profile is not linked to this account.');
   requireFields(req.body, ['name']);
+  const { PH_PHONE_REGEX, PH_PHONE_MESSAGE } = await sharedSchemas;
   const name = String(req.body.name).trim();
   const phone = req.body.phone ? String(req.body.phone).trim() : null;
   const email = req.body.email ? String(req.body.email).trim().toLowerCase() : null;
   const address = req.body.address === undefined ? null : String(req.body.address).trim();
   if (!name || name.length > 120) throw new HttpError(400, 'name must be between 1 and 120 characters.');
-  if (phone && phone.length > 40) throw new HttpError(400, 'phone must be at most 40 characters.');
+  if (phone && !PH_PHONE_REGEX.test(phone)) throw new HttpError(400, PH_PHONE_MESSAGE);
   if (address && address.length > 200) throw new HttpError(400, 'address must be at most 200 characters.');
   if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     throw new HttpError(400, 'email must be a valid email address.');

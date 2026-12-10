@@ -145,6 +145,14 @@ const passwordInput = z.string()
   .max(72, 'Password must be no more than 72 characters.')
   .refine((password) => new TextEncoder().encode(password).length <= 72, 'Password must be no more than 72 UTF-8 bytes.');
 
+export const PH_PHONE_REGEX = /^\+63 9\d{2}-\d{3}-\d{4}$/;
+export const PH_PHONE_MESSAGE = 'Phone must use the +63 9XX-XXX-XXXX format (for example, +63 917-123-4567).';
+
+export const phPhoneInput = z.string()
+  .trim()
+  .min(1, 'Phone is required.')
+  .regex(PH_PHONE_REGEX, PH_PHONE_MESSAGE);
+
 export const customerRegistrationInputSchema = z.object({
   name: nonEmptyText('Full name', 120),
   username: z.string()
@@ -153,7 +161,7 @@ export const customerRegistrationInputSchema = z.object({
     .max(32, 'Username must be no more than 32 characters.')
     .regex(/^[A-Za-z0-9._-]+$/, 'Use only letters, numbers, dots, underscores, or hyphens in the username.'),
   password: passwordInput,
-  phone: nonEmptyText('Phone', 40),
+  phone: phPhoneInput,
   email: z.preprocess(
     (value) => typeof value === 'string' ? value.trim() : value,
     z.string().min(1, 'Email is required.').email('Enter a valid email address.').max(254)
