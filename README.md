@@ -74,7 +74,7 @@ The inventory, customer catalog, sales product picker, stock-in product picker, 
 - Admin accounts have full access, including user and category administration.
 - Staff accounts can handle daily operations and reports, but cannot administer users/categories or delete records.
 - Customers can sign up with required name, phone, email, address, username, and password, browse available products, place orders, view only their own order history, and update their contact profile.
-- Customers can submit support tickets and track replies; Admin and Staff can review ticket numbers and concerns, respond, and update ticket status. Run `database/support-tickets.sql` in Supabase before using this feature.
+- Customers can submit support tickets and chat two-way with staff; Admin and Staff manage tickets on a board across Unprocessed, Pending, and Finished stages, then stash finished tickets as printable support receipts. Run `database/support-tickets.sql` in Supabase before using this feature.
 - Role-protected sign-in, customer registration, and administrator account management
 - Product, category, supplier, and customer records
 - Product specifications (size, material, thread, and grade), supplier contact person, customer address, and sales payment method

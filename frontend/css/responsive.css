@@ -3,6 +3,8 @@
   .main-content { margin-left: 215px; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quick-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .miro-columns { grid-template-columns: 1fr; }
+  .miro-column { min-height: auto; }
 }
 
 @media (max-width: 720px) {
@@ -28,6 +30,9 @@
   .form-grid .full { grid-column: auto; }
   .profile-form { grid-template-columns: 1fr; }
   .inventory-table table { min-width: 760px; }
+  .ticket-pipeline-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ticket-receipt-meta-grid { grid-template-columns: 1fr; }
+  .flow-hint { margin-left: 0; width: 100%; }
 }
 
 @media (max-width: 420px) {

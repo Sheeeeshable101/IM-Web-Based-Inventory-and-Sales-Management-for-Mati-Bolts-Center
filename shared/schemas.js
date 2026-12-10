@@ -105,14 +105,19 @@ export const orderInputSchema = z.object({
     })
 }).strict();
 
+export const SUPPORT_TICKET_STATUSES = ['Unprocessed', 'Pending', 'Finished', 'Stashed'];
+
 export const supportTicketInputSchema = z.object({
   subject: nonEmptyText('Subject', 120),
   concern: nonEmptyText('Concern', 4000)
 }).strict();
 
 export const supportTicketUpdateSchema = z.object({
-  status: z.enum(['Open', 'In Progress', 'Resolved']),
-  staff_response: optionalText(4000)
+  status: z.enum(SUPPORT_TICKET_STATUSES)
+}).strict();
+
+export const supportTicketMessageInputSchema = z.object({
+  body: nonEmptyText('Message', 4000)
 }).strict();
 
 export const stockInInputSchema = z.object({

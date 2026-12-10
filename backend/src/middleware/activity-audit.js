@@ -49,7 +49,12 @@ function deriveAction(method, route) {
     'POST /attendance/clock-in': 'ATTENDANCE_CLOCK_IN',
     'POST /attendance/clock-out': 'ATTENDANCE_CLOCK_OUT',
     'GET /customer/profile': 'VIEW_CUSTOMER_PROFILE',
-    'PUT /customer/profile': 'UPDATE_CUSTOMER_PROFILE'
+    'PUT /customer/profile': 'UPDATE_CUSTOMER_PROFILE',
+    'GET /support/tickets': 'LIST_SUPPORT_TICKETS',
+    'GET /support/tickets/:id': 'VIEW_SUPPORT_TICKET',
+    'POST /support/tickets': 'CREATE_SUPPORT_TICKET',
+    'PATCH /support/tickets/:id': 'UPDATE_SUPPORT_TICKET',
+    'POST /support/tickets/:id/messages': 'SEND_SUPPORT_MESSAGE'
   };
   const key = `${normalizedMethod} ${normalizedRoute}`;
   if (exactMap[key]) return exactMap[key];

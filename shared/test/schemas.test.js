@@ -8,6 +8,7 @@ import {
   stockAdjustmentInputSchema,
   stockInInputSchema,
   supportTicketInputSchema,
+  supportTicketMessageInputSchema,
   supportTicketUpdateSchema
 } from '../schemas.js';
 
@@ -150,7 +151,7 @@ test('registration enforces password and username rules; product search bounds p
   assert.equal(productSearchInputSchema.parse({ page: '2', include_inactive: '1' }).include_inactive, '1');
 });
 
-test('support ticket schemas validate concerns, replies, and allowed statuses', () => {
+test('support ticket schemas validate concerns, 2-way messages, and Miro workflow statuses', () => {
   assert.deepEqual(supportTicketInputSchema.parse({
     subject: '  Order question ',
     concern: '  I need help with my order. '
@@ -164,16 +165,17 @@ test('support ticket schemas validate concerns, replies, and allowed statuses', 
     concern: 'x'.repeat(4001)
   }).success, false);
 
-  assert.deepEqual(supportTicketUpdateSchema.parse({
-    status: 'In Progress',
-    staff_response: '  We are checking this for you. '
+  for (const status of ['Unprocessed', 'Pending', 'Finished', 'Stashed']) {
+    assert.deepEqual(supportTicketUpdateSchema.parse({ status }), { status });
+  }
+  assert.equal(supportTicketUpdateSchema.safeParse({ status: 'Open' }).success, false);
+  assert.equal(supportTicketUpdateSchema.safeParse({ status: 'Invalid' }).success, false);
+
+  assert.deepEqual(supportTicketMessageInputSchema.parse({
+    body: '  We are checking this for you. '
   }), {
-    status: 'In Progress',
-    staff_response: 'We are checking this for you.'
+    body: 'We are checking this for you.'
   });
-  assert.equal(supportTicketUpdateSchema.parse({ status: 'Resolved', staff_response: '' }).staff_response, null);
-  assert.equal(supportTicketUpdateSchema.safeParse({
-    status: 'Invalid',
-    staff_response: 'Reply'
-  }).success, false);
+  assert.equal(supportTicketMessageInputSchema.safeParse({ body: '   ' }).success, false);
+  assert.equal(supportTicketMessageInputSchema.safeParse({ body: 'x'.repeat(4001) }).success, false);
 });
